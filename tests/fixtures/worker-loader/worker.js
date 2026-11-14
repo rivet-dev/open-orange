@@ -22,8 +22,11 @@ const filesystemCode = {
 };
 
 // Reports what a dynamic Worker can see of any other dynamic Worker: a file,
-// a global, process.env, and the VM's Worker roots. Then it leaves its own,
-// and tries to change Orange's runtime, which every VM reads from the host.
+// a global, state on a class of Orange's runtime, process.env, the env of
+// cloudflare:workers, and the VM's Worker roots. Then it leaves its own, and
+// tries to change Orange's runtime, which every VM reads from the host. Each
+// VM's child boots from one agentOS snapshot of that runtime, so it also
+// reports random values that no other Worker may share.
 const poolProbeCode = (id, globalOutbound) => ({
 	compatibilityDate: "2026-09-03",
 	mainModule: "main.js",
@@ -32,9 +35,13 @@ const poolProbeCode = (id, globalOutbound) => ({
 	modules: {
 		"main.js": `
 			import { createRequire } from "node:module";
+			import { env as workersEnv } from "cloudflare:workers";
 			const fs = createRequire(import.meta.url)("fs");
 			const seenGlobal = globalThis.poolProbe ?? null;
 			globalThis.poolProbe = ${JSON.stringify(id)};
+			// Response is a class of Orange's runtime, not of Node.js.
+			const seenRuntime = Response.prototype.poolProbe ?? null;
+			Response.prototype.poolProbe = ${JSON.stringify(id)};
 			export default {
 				probe() {
 					let file;
@@ -47,14 +54,25 @@ const poolProbeCode = (id, globalOutbound) => ({
 						file,
 						global: seenGlobal,
 						id: ${JSON.stringify(id)},
+						random: [Math.random(), crypto.randomUUID()],
 						runtime,
+						runtimeState: seenRuntime,
 						workerRoots: fs.readdirSync("/open-orange/workers").length,
+						workersEnv: Object.keys(workersEnv).filter((key) => key.startsWith("POOL_SECRET_")),
 					};
 				},
 			};
 		`,
 	},
 });
+
+const clockCode = {
+	compatibilityDate: "2026-09-03",
+	mainModule: "main.js",
+	modules: {
+		"main.js": `export default { read() { return { now: Date.now(), timeOrigin: performance.timeOrigin }; } };`,
+	},
+};
 
 const loopbackCode = (globalOutbound) => ({
 	compatibilityDate: "2026-09-03",
@@ -583,6 +601,18 @@ const routes = {
 				return settle(env.LOADER.load(code).getEntrypoint().probe(null));
 			}),
 		);
+	},
+	// Two Workers loaded 1 s apart each read the clock, so a clock frozen into the
+	// agentOS snapshot of Orange's runtime would show.
+	async clock(env) {
+		const read = async () => {
+			const before = Date.now();
+			const seen = await env.LOADER.load(clockCode).getEntrypoint().read(null);
+			return { ...seen, after: Date.now(), before };
+		};
+		const first = await read();
+		await new Promise((resolve) => setTimeout(resolve, 1_000));
+		return [first, await read()];
 	},
 	async loopback(env, _ctx, request) {
 		const url = new URL(request.url);

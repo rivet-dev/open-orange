@@ -25,6 +25,9 @@ import type { WorkerChild, WorkerFile, WorkerHost, WorkerLoaderBackend, WorkerMo
 
 // Where the child and runtime modules live inside each VM.
 const runtimeRoot = "/open-orange/runtime";
+// The thin process entry that `buildWorkerLoaderVmBundle` writes. It imports
+// worker-loader-child.mjs, which holds the child and the whole runtime.
+const childEntry = posix.join(runtimeRoot, "worker-loader-child-main.mjs");
 const workersRoot = "/open-orange/workers";
 // The Worker's modules as written. A VM serves one Worker, so the path is the same in every VM.
 const bundleRoot = "/open-orange/bundle";
@@ -461,6 +464,10 @@ export class AgentOsWorkerLoaderBackend implements WorkerLoaderBackend {
 					...workerMounts,
 				],
 				permissions: { network: mode === "network" ? "allow" : "deny" },
+				// agentOS boots each child from a V8 snapshot of the runtime that the
+				// entry imports, built once per sidecar, instead of importing it in
+				// every process.
+				snapshotEntrypoints: [childEntry],
 				...(vmLimits === undefined
 					? {}
 					: { limits: { jsRuntime: { cpuTimeLimitMs: vmLimits.cpuTimeMs, v8HeapLimitMb: vmLimits.heapMb } } }),
@@ -505,7 +512,7 @@ async function spawnVmChild(vm: AgentOs, root: string, options: VmChildOptions):
 	let exitReason: string | undefined;
 	let killing = false;
 	let forceExit: (reason: string) => void = () => undefined;
-	const descriptor = await vm.process.spawn("node", [posix.join(runtimeRoot, "worker-loader-child.mjs")], {
+	const descriptor = await vm.process.spawn("node", [childEntry], {
 		cwd: root,
 		env: { HOME: "/home/user", PATH: "/usr/local/bin:/usr/bin:/bin" },
 		onStderr: (chunk) => process.stderr.write(chunk),

@@ -57,7 +57,7 @@ function messageEventPorts(ports: unknown): MessagePort[] {
 }
 
 function messageEventSource(source: unknown): MessagePort | null {
-	if (source === undefined) return null;
+	if (source === undefined || source === null) return null;
 	if (source instanceof MessagePort) return source;
 	throw new TypeError(
 		"Incorrect type for the 'source' field on 'Initializer': the provided value is not of type 'MessagePort'.",
@@ -66,8 +66,8 @@ function messageEventSource(source: unknown): MessagePort | null {
 
 // workerd's MessageEvent takes its own MessagePort values in its init, unlike
 // Node's, which only takes Node worker ports. Like workerd, ports must be an
-// Array of MessagePort values and source must be a MessagePort.
-// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/events.h#L20-L118
+// Array of MessagePort values and source must be a MessagePort or null.
+// https://github.com/cloudflare/workerd/blob/4756b99d9697dab382c60cafe52447135d6cef98/src/workerd/api/events.h#L176-L194
 export class MessageEvent extends Event {
 	constructor(type: string, init: MessageEventInit = {}) {
 		super(type, init);

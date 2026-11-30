@@ -262,6 +262,7 @@ async function runDurableObjectFetch(
 			return new Response(body, {
 				headers: durableObjectTransportResponseHeaders(
 					headers,
+					result.status,
 					result.statusText,
 				),
 				status: result.status,

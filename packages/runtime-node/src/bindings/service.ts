@@ -55,6 +55,7 @@ import {
 	type Capability,
 	type LookupRules,
 } from "../rpc/loopback.js";
+import { reasonPhrase } from "../internal/reason-phrase.js";
 
 // The Worker that service bindings call into. Service bindings are created
 // before the Worker module loads, so they resolve it lazily.
@@ -366,7 +367,17 @@ export async function fetchEntrypoint(
 	else callerSignal.addEventListener("abort", onAbort, { once: true });
 	try {
 		const response = await Promise.race([handled, aborted.promise]);
-		if (response.status === 101) return response;
+		// The caller reads the reason phrase that workerd sends over HTTP as its statusText.
+		const statusText = reasonPhrase(response.status, response.statusText);
+		if (response.status === 101) {
+			if (response.webSocket === null) return response;
+			return new Response(null, {
+				headers: response.headers,
+				status: 101,
+				statusText,
+				webSocket: response.webSocket,
+			});
+		}
 		// Workerd sends a manually encoded body as it is, and the caller's
 		// fetch() decodes it.
 		const coding = manualBodyCoding(response);
@@ -379,7 +390,7 @@ export async function fetchEntrypoint(
 			return new Response(null, {
 				headers: response.headers,
 				status: response.status,
-				statusText: response.statusText,
+				statusText,
 			});
 		}
 		const reader = readerOf(body);
@@ -408,7 +419,7 @@ export async function fetchEntrypoint(
 					reader.cancel(reason).catch(() => undefined);
 				},
 			}),
-			{ headers: response.headers, status: response.status, statusText: response.statusText },
+			{ headers: response.headers, status: response.status, statusText },
 		);
 	} finally {
 		callerSignal.removeEventListener("abort", onAbort);

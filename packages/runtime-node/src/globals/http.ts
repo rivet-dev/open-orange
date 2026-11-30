@@ -802,7 +802,7 @@ function createWebSocketResponse(
 	}
 	validateStatusText(init.statusText);
 	webSocketResponses.set(response, {
-		statusText: init.statusText ?? "Switching Protocols",
+		statusText: init.statusText ?? "",
 		webSocket,
 	});
 	return new UndiciResponse(null, {

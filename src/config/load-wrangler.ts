@@ -29,6 +29,7 @@ export interface GenerateWranglerTypesOptions {
 	envFile?: string[];
 	envInterface?: string;
 	includeEnv?: boolean;
+	includeMainModule?: boolean;
 	includeRuntime?: boolean;
 	path?: string;
 	strictVars?: boolean;
@@ -365,7 +366,7 @@ function bindingsFromRunnerEnvironment(environment: Readonly<Record<string, stri
 	return { missing, secrets: take(workerSecretsVariable), vars: take(workerVarsVariable) };
 }
 
-// In Wrangler 4.129.0, `convertConfigToBindings` takes the preview name with `usePreviewIds: true`,
+// In Wrangler 4.168.0, `convertConfigToBindings` takes the preview name with `usePreviewIds: true`,
 // as `wrangler dev` (`resolveBindings`) and the exported start-worker conversion call it. `wrangler
 // deploy` (`deployWorker`) calls it with `usePreviewIds: false`, which Wrangler does not export, so
 // a deployed Worker drops the preview names before the exported conversion.
@@ -1552,7 +1553,7 @@ export function hasWranglerUpdateCheckStarted(): boolean {
 // return its diagnostics, so Orange captures the rendered warnings for the one
 // synchronous call and fails on each "Unexpected fields found" line that has a
 // value. An empty field binds nothing, and a newer Wrangler writes some empty,
-// such as `k2: []` in 4.147, so Orange ignores those and reports them.
+// such as `realtimekit: []` in 4.169, so Orange ignores those and reports them.
 function readConfigRejectingUnknownFields(
 	wrangler: WranglerApi,
 	args: Parameters<WranglerApi["unstable_readConfig"]>[0],

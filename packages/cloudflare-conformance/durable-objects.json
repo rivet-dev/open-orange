@@ -114,7 +114,15 @@
 			"decision": "included",
 			"members": {
 				"property:locationHint?": "included",
+				"property:retry?": "included",
 				"property:routingMode?": "included"
+			}
+		},
+		"global:DurableObjectRetryOptions": {
+			"decision": "included",
+			"members": {
+				"property:maxRetries?": "included",
+				"property:timeoutMs?": "included"
 			}
 		},
 		"global:DurableObjectNamespaceNewUniqueIdOptions": {

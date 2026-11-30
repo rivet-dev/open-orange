@@ -93,7 +93,7 @@ export function readServiceTarget(value: string | undefined): ServiceTarget {
 // runtimes cannot change it. The body is already decoded, so the hop never
 // declares a content coding.
 export function serviceResponseHeadHeaders(response: Response): [string, string][] {
-	return durableObjectTransportResponseHeaders(response.headers, response.statusText).filter(
+	return durableObjectTransportResponseHeaders(response.headers, response.status, response.statusText).filter(
 		([name]) => name !== "content-encoding",
 	);
 }

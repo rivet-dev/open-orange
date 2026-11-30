@@ -13,6 +13,7 @@ export interface ExecutionContext<Props = unknown> {
 	readonly access?: undefined;
 	readonly tracing: Tracing;
 	abort(reason?: unknown): void;
+	mapVirtualHost(fetcher: object, port: number): string;
 }
 
 export interface ExecutionContextOptions<Props> {
@@ -186,10 +187,7 @@ class RuntimeExecutionContext<Props> implements ExecutionContext<Props> {
 
 	// Assigns a stable `<id>.workers.alt:<port>` host to a fetcher. The first
 	// port assigned to a fetcher is kept.
-	// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/global-scope.c%2B%2B#L154-L163
-	// Workerd exposes this only under the experimental flag, so it stays out of the public
-	// ExecutionContext type.
-	// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/global-scope.h#L393-L395
+	// https://github.com/cloudflare/workerd/blob/4756b99d9697dab382c60cafe52447135d6cef98/src/workerd/api/global-scope.c%2B%2B#L161-L165
 	mapVirtualHost(fetcher: object, port: number): string {
 		if (!contextStates.has(this)) throw new TypeError("Illegal invocation");
 		return mapVirtualHost(fetcher, port);

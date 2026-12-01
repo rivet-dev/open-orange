@@ -204,8 +204,9 @@ date or flag. `orange dev` warns about each flag that it does not apply:
 
 `crypto` delegates standard Web Crypto operations to Node.js. It adds the
 Cloudflare extensions that the current Workers types use:
-`subtle.timingSafeEqual()`, and streaming SHA-1, SHA-256, SHA-384, and SHA-512
-digests through `crypto.DigestStream`.
+`subtle.timingSafeEqual()`, and streaming digests through `crypto.DigestStream`:
+MD5, SHA-1, SHA-256, SHA-384, SHA-512, CRC32, CRC32C, and CRC64NVME, over byte
+and string chunks, with `toWellFormed` and a BigInt `bytesWritten`.
 
 #### Timers and microtasks
 

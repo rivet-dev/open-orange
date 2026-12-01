@@ -1,5 +1,6 @@
 import { isNativeError } from "node:util/types";
 
+import { DigestStream } from "./digest-stream.js";
 import { TextDecoder, TextEncoder } from "./encoding.js";
 import { Headers, Request, Response } from "./http.js";
 import { structuredClone as nodeStructuredClone } from "./native.js";
@@ -8,6 +9,7 @@ import { nodeWebGlobals } from "./node-web.js";
 // Platform objects that workerd's serializer rejects. File is checked before
 // Node's structured clone, which would otherwise accept it.
 const nonSerializableTypes: readonly [Function, string][] = [
+	[DigestStream, "DigestStream"],
 	[nodeWebGlobals.File, "File"],
 	[Response, "Response"],
 	[TextDecoder, "TextDecoder"],

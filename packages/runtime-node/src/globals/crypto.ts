@@ -3,79 +3,16 @@ import {
 	timingSafeEqual as nodeTimingSafeEqual,
 } from "node:crypto";
 
-import { WritableStream } from "./native.js";
+import { DigestStream } from "./digest-stream.js";
 
 const nodeWebCrypto = globalThis.crypto;
 
-export interface DigestStreamOptions {
-	toWellFormed?: boolean;
-}
-
-export interface SubtleCryptoHashAlgorithm {
-	name: string;
-}
-
-function digestAlgorithm(
-	algorithm: string | SubtleCryptoHashAlgorithm,
-): string {
-	const name = typeof algorithm === "string" ? algorithm : algorithm.name;
-	switch (name.toUpperCase()) {
-		case "SHA-1":
-			return "sha1";
-		case "SHA-256":
-			return "sha256";
-		case "SHA-384":
-			return "sha384";
-		case "SHA-512":
-			return "sha512";
-		default:
-			throw new DOMException(`Unsupported digest algorithm: ${name}`, "NotSupportedError");
-	}
-}
+export { DigestStream, type DigestStreamOptions, type SubtleCryptoHashAlgorithm } from "./digest-stream.js";
 
 function bytes(value: ArrayBuffer | ArrayBufferView): Uint8Array {
 	return value instanceof ArrayBuffer
 		? new Uint8Array(value)
 		: new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-}
-
-interface DigestState {
-	bytesWritten: number;
-}
-
-export class DigestStream extends WritableStream<
-	ArrayBuffer | ArrayBufferView
-> {
-	readonly #state: DigestState;
-	readonly digest: Promise<ArrayBuffer>;
-
-	constructor(
-		algorithm: string | SubtleCryptoHashAlgorithm,
-		_options?: DigestStreamOptions,
-	) {
-		const hash = createHash(digestAlgorithm(algorithm));
-		const completion = Promise.withResolvers<ArrayBuffer>();
-		const state: DigestState = { bytesWritten: 0 };
-		super({
-			abort(reason: unknown) {
-				completion.reject(reason);
-			},
-			close() {
-				completion.resolve(Uint8Array.from(hash.digest()).buffer);
-			},
-			write(chunk: ArrayBuffer | ArrayBufferView) {
-				const view = bytes(chunk);
-				state.bytesWritten += view.byteLength;
-				hash.update(view);
-			},
-		});
-		this.#state = state;
-		this.digest = completion.promise;
-	}
-
-	get bytesWritten(): number | bigint {
-		return this.#state.bytesWritten;
-	}
 }
 
 function timingSafeEqual(

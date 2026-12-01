@@ -5098,7 +5098,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "494-624"
+					"lines": "431-561"
 				},
 				{
 					"kind": "test",
@@ -5135,7 +5135,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "513-522"
+					"lines": "450-459"
 				}
 			]
 		},
@@ -5151,7 +5151,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "281-317"
+					"lines": "218-254"
 				},
 				{
 					"kind": "test",
@@ -5172,7 +5172,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "81-86"
+					"lines": "18-23"
 				},
 				{
 					"kind": "test",
@@ -5187,16 +5187,16 @@
 			"name": "crypto.DigestStream",
 			"status": "supported",
 			"cloudflare": "A WritableStream that computes a digest of the bytes written to it.",
-			"orange": "A WritableStream over node:crypto createHash().",
-			"notes": "None.",
-			"unverified": "No upstream test in the saved run uses DigestStream.",
+			"orange": "workerd's DigestStream: MD5, SHA-1 to SHA-512, CRC32, CRC32C, and CRC64NVME, over byte and string chunks, with toWellFormed, a BigInt bytesWritten, and Symbol.dispose.",
+			"notes": "tests-streams--digest-cpp passes 56 of 57. The thenable check on the digest ArrayBuffer runs at close(), where workerd's C++ implementation runs it when the digest is awaited.",
 			"evidence": [
 				{
 					"kind": "code",
-					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "46-79"
+					"path": "packages/runtime-node/src/globals/digest-stream.ts",
+					"lines": "276-373"
 				}
-			]
+			],
+			"unverified": "The saved run predates workerd's tests-streams--digest-cpp suite."
 		},
 		{
 			"id": "api-crypto-get-random-values",
@@ -5211,7 +5211,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "644-649"
+					"lines": "581-586"
 				}
 			]
 		},
@@ -5227,7 +5227,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/globals/crypto.ts",
-					"lines": "650-652"
+					"lines": "587-589"
 				},
 				{
 					"kind": "test",

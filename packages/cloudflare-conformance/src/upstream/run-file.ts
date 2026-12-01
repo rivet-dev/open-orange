@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { areaOf, NODE_AREA } from "./classify.js";
 import { runOnPlainNode } from "./plain-node.js";
 import type { UpstreamTestFile } from "./sources.js";
 import { createScratch, remapTmpPaths, removeScratch } from "./tmp-remap.js";
@@ -618,6 +619,10 @@ async function plainNodeOutcomes(
 	}
 }
 
+function v8FlagsForNodeOptions(flags: readonly string[]): string[] {
+	return flags.filter((flag) => process.allowedNodeEnvironmentFlags.has(flag.split("=")[0] ?? flag));
+}
+
 export async function runUpstreamFile(
 	options: RunUpstreamFileOptions,
 ): Promise<UpstreamFileResult> {
@@ -695,8 +700,11 @@ export async function runUpstreamFile(
 		killAndWait((current) => killOrangeTree(current, projectDirectory));
 
 	// workerd applies `v8Flags` such as `--expose-gc` to the isolate. Orange runs
-	// Workers in a Node.js child of `orange dev`, which inherits NODE_OPTIONS.
-	const nodeOptions = [options.env.NODE_OPTIONS, ...(config.v8Flags ?? [])]
+	// Workers in a Node.js child of `orange dev`, which inherits NODE_OPTIONS. Node.js
+	// refuses to start when NODE_OPTIONS holds a V8 flag it does not allow there, such as
+	// `--invocation-count-for-maglev`, so those are left out. They tune V8's compiler tiers,
+	// which no test can observe.
+	const nodeOptions = [options.env.NODE_OPTIONS, ...v8FlagsForNodeOptions(config.v8Flags ?? [])]
 		.filter((option) => option !== undefined && option !== "")
 		.join(" ");
 	const boot = (): Promise<string> => {
@@ -872,7 +880,7 @@ export async function runUpstreamFile(
 		await rm(projectDirectory, { recursive: true, force: true });
 		// Node.js compat tests also run on plain Node.js, so the score can leave out the ones that
 		// test workerd-specific behavior.
-		const nodeOutcomes = options.file.id.startsWith("node-tests--")
+		const nodeOutcomes = areaOf(options.file.id) === NODE_AREA
 			? await plainNodeOutcomes(
 					options,
 					config,

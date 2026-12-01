@@ -7,6 +7,16 @@
 		"src/workerd/api/tests",
 		"src/workerd/api/node/tests"
 	],
+	"suiteDirectories": [
+		"src/tests"
+	],
+	"flagCells": {
+		"^tests-.*-ts(-|$)": "Runs the suite on workerd's TypeScript streams implementation, which needs the experimental flag. The -cpp cell runs the same modules on the implementation Cloudflare ships.",
+		"^tests-.*-legacy": "Runs the suite with date-gated behavior turned off by name. Orange has one compatibility profile, which the main cell tests.",
+		"^tests-.*-opt-in": "Runs the suite with dateless opt-in flags that Orange's profile does not turn on.",
+		"^tests-.*-pedantic$": "Runs the suite with the opt-in pedantic_wpt flag, which Orange's profile does not turn on.",
+		"^tests-streams--readable-byte-cpp-(no-auto-allocate|nodetach)$": "Runs the suite with an experimental streams flag."
+	},
 	"localTestDirectories": [
 		"synthetic"
 	],

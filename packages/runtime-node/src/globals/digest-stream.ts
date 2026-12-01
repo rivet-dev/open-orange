@@ -2,7 +2,6 @@
 // https://github.com/cloudflare/workerd/blob/4756b99d9697dab382c60cafe52447135d6cef98/src/workerd/api/crypto/crypto.c%2B%2B#L1399-L1817
 // https://github.com/cloudflare/workerd/blob/4756b99d9697dab382c60cafe52447135d6cef98/src/tests/streams/digest/AGENTS.md
 import { createHash, type Hash } from "node:crypto";
-import { crc32 } from "node:zlib";
 
 import { WritableStream } from "./native.js";
 
@@ -32,30 +31,25 @@ class HashContext implements DigestContext {
 	}
 }
 
-class Crc32Context implements DigestContext {
-	#value = 0;
-	write(bytes: Uint8Array): void {
-		this.#value = crc32(bytes, this.#value);
-	}
-	close(): ArrayBuffer {
-		const out = new DataView(new ArrayBuffer(4));
-		out.setUint32(0, this.#value);
-		return out.buffer;
-	}
+// A reflected 32-bit CRC. Computed in JavaScript because a dynamic Worker's node:zlib in
+// agentOS has no crc32().
+function crc32Table(polynomial: number): Uint32Array {
+	return Uint32Array.from({ length: 256 }, (_, index) => {
+		let value = index;
+		for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ polynomial : value >>> 1;
+		return value >>> 0;
+	});
 }
 
-// CRC-32C (Castagnoli), reflected polynomial 0x82F63B78.
-const crc32cTable = Uint32Array.from({ length: 256 }, (_, index) => {
-	let value = index;
-	for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0x82f63b78 : value >>> 1;
-	return value >>> 0;
-});
-
-class Crc32cContext implements DigestContext {
+class Crc32Context implements DigestContext {
+	readonly #table: Uint32Array;
 	#value = 0xffffffff;
+	constructor(table: Uint32Array) {
+		this.#table = table;
+	}
 	write(bytes: Uint8Array): void {
 		let value = this.#value;
-		for (const byte of bytes) value = (crc32cTable[(value ^ byte) & 0xff] ?? 0) ^ (value >>> 8);
+		for (const byte of bytes) value = (this.#table[(value ^ byte) & 0xff] ?? 0) ^ (value >>> 8);
 		this.#value = value >>> 0;
 	}
 	close(): ArrayBuffer {
@@ -64,6 +58,10 @@ class Crc32cContext implements DigestContext {
 		return out.buffer;
 	}
 }
+
+// CRC-32 (ISO-HDLC), reflected polynomial 0xEDB88320, and CRC-32C (Castagnoli), 0x82F63B78.
+const crc32IsoTable = crc32Table(0xedb88320);
+const crc32cTable = crc32Table(0x82f63b78);
 
 // CRC-64/NVME, reflected polynomial 0x9A6C9329AC4BC9B5, as two 32-bit halves.
 const crc64High = new Uint32Array(256);
@@ -109,8 +107,8 @@ class Crc64NvmeContext implements DigestContext {
 // Names match case-insensitively over the whole name.
 // https://github.com/cloudflare/workerd/blob/4756b99d9697dab382c60cafe52447135d6cef98/src/workerd/api/crypto/impl.c%2B%2B#L205-L221
 const digestContexts: Readonly<Record<string, () => DigestContext>> = {
-	crc32: () => new Crc32Context(),
-	crc32c: () => new Crc32cContext(),
+	crc32: () => new Crc32Context(crc32IsoTable),
+	crc32c: () => new Crc32Context(crc32cTable),
 	crc64nvme: () => new Crc64NvmeContext(),
 	md5: () => new HashContext("md5"),
 	"sha-1": () => new HashContext("sha1"),

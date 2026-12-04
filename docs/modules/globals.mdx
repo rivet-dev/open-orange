@@ -318,6 +318,13 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   Node.js's `DataCloneError` message, not workerd's `Could not serialize
   object of type "URL"`. They copy a `URLSearchParams` or its iterators as an
   empty object, which workerd refuses.
+- `ReadableStream`, `WritableStream`, and `TransformStream` accept a
+  `highWaterMark` of `Infinity`. Workerd converts the `highWaterMark` to an
+  integer and throws `TypeError` for `Infinity`.
+- `pipeTo()` and `pipeThrough()` between two `IdentityTransformStream` or
+  `FixedLengthStream` objects deliver the data and propagate errors in both
+  directions. Workerd rejects them with `Inter-TransformStream
+  ReadableStream.pipeTo() is not implemented.`
 - These are not implemented: Cloudflare-specific outbound request metadata,
   some Cloudflare crypto algorithms, exact stream queuing semantics, exact
   timer delays, scheduling and resource-limit behavior, performance-entry

@@ -146,6 +146,7 @@ date or flag. `orange dev` warns about each flag that it does not apply:
 | `global_fetch_strictly_public` and `global_fetch_private_origin` | No warning. Orange has no Cloudflare zone, so global `fetch()` always goes to the public network, as `global_fetch_strictly_public` asks. |
 | `request_signal_passthrough` and `no_request_signal_passthrough` | Applied. With `request_signal_passthrough`, a copy of an incoming request also follows its client's disconnect. Without it, the default, a copy passed to a subrequest or over RPC does not. |
 | `assets_navigation_prefers_asset_serving` and `assets_navigation_has_no_effect` | Applied. See [Static assets](./assets). |
+| `temporal` and `no_temporal` | Applied. `Temporal` and `Date.prototype.toTemporalInstant` are on by default, from Node.js on Node.js 26 and from `temporal-polyfill` on older Node.js. With `no_temporal`, Orange removes both before the Worker runs. |
 | Any other flag | Ignored. `orange dev` prints the warning above. |
 
 #### HTTP

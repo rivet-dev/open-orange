@@ -496,9 +496,12 @@ async function writeProject(
 	return configs;
 }
 
-// Orange warns on a flag it ignores, so only a flag it applies goes through.
+// Orange warns on a flag it ignores, so only a flag it applies goes through. Keep this in step with
+// SUPPORTED_COMPATIBILITY_FLAGS in src/config/profile.ts.
+const flagsOrangeAppliesSet: ReadonlySet<string> = new Set(["no_temporal", "request_signal_passthrough"]);
+
 function flagsOrangeApplies(service: WorkerdService): string[] {
-	return (service.worker?.compatibilityFlags ?? []).filter((flag) => flag === "request_signal_passthrough");
+	return (service.worker?.compatibilityFlags ?? []).filter((flag) => flagsOrangeAppliesSet.has(flag));
 }
 
 function neighbourWorkerName(workerName: string, service: string): string {

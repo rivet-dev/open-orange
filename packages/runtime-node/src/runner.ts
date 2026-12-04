@@ -134,6 +134,7 @@ import { configureCacheStorage } from "./globals/cache.js";
 import { encodeBody, outgoingBodyCoding } from "./globals/content-encoding.js";
 import { bodyChunkBytes, Headers, Request, Response } from "./globals/http.js";
 import { setRequestSignalPassthrough } from "./internal/request-signal-passthrough.js";
+import { removeTemporal } from "./globals/node-polyfills.js";
 import type { WebSocket } from "./globals/websocket.js";
 import { runRuntimeCloseHooks } from "./internal/close-hooks.js";
 import { takeRivetCredentials } from "./internal/rivet-credentials.js";
@@ -806,6 +807,7 @@ export async function startRuntime(
 	// Reads the proxy variables now, so a malformed one stops startup instead of the first fetch().
 	workerFetchDispatcher();
 	setRequestSignalPassthrough(message.requestSignalPassthrough === true);
+	if (message.noTemporal === true) removeTemporal();
 	const sessionWorkers = new SessionWorkers(message.session);
 	const cronKeyScope = cronActorKeyScope(message.session);
 	// In a shared pool, a fixed-name internal actor carries the name of the Worker that hosts it.

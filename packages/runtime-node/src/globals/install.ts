@@ -6,6 +6,7 @@ import { installGlobalScopeEvents } from "./global-scope.js";
 import { installReadAtLeast } from "./identity-transform-stream.js";
 import { installPerformanceEntryJson } from "./native.js";
 import { installFileInspect, nodeWebGlobals } from "./node-web.js";
+import { installStructuredClonePlacement } from "./structured-clone.js";
 import { createUnimplementedGlobal } from "./unimplemented.js";
 
 function valueForGlobal(name: string, target: object): unknown {
@@ -42,6 +43,7 @@ export function installCloudflareGlobals(target: object = globalThis): void {
 		installPerformanceEntryJson();
 		installFileInspect();
 		installBufferPatches();
+		installStructuredClonePlacement(target);
 	}
 }
 

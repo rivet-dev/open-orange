@@ -121,8 +121,10 @@ installs a manifest with exactly those names.
   `DOMException`, `Event`, `ReadableStream`, `WritableStream`,
   `TransformStream`, `console`, and the four timer functions are backed by
   pinned Undici or Node.js primitives.
-- `performance` and `structuredClone()` use the captured Node.js web-platform
-  implementations. `WebAssembly` exposes the captured Node.js namespace.
+- `performance` uses the captured Node.js implementation. `structuredClone()`
+  converts its arguments as workerd does, then clones with the captured Node.js
+  implementation. It is a method of the global's prototype, as on workerd.
+  `WebAssembly` exposes the captured Node.js namespace.
 - The runtime captures the Node.js constructors and functions before it
   installs the Cloudflare manifest, so the HTTP substrate, Cap'n Web, and
   RivetKit keep using compatible host primitives.
@@ -275,6 +277,16 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   semantics, and structured-clone host types.
 - A global that keeps its Node.js value behaves as Node.js does. Orange has not
   verified it against workerd.
+- `DOMException` has the shape of workerd's V8 implementation, which follows
+  WebIDL: `name`, `message`, and `code` are prototype getters, and instances are
+  native errors (`Error.isError()` is `true`). Workerd's default C++ class makes
+  them own enumerable properties of each instance instead. Orange does not
+  define `QuotaExceededError`.
+- `structuredClone()` clones a `DOMException` whose stack or other own
+  properties refer back to it. Workerd's V8 implementation throws
+  `Error: Unable to deserialize cloned data.` for one.
+- `structuredClone()` of a `DOMException` copies its other own properties only
+  when it is the value itself, not when it is nested in the value.
 - `/bundle` holds the main module as the file `worker`, and no other JavaScript
   module, because Orange bundles them into one.
 - With `preserve_file_names`, a rule module whose import path starts with

@@ -238,6 +238,7 @@
 				"getter:rowsRead": "included",
 				"getter:rowsWritten": "included",
 				"method:[Symbol.iterator]": "included",
+				"method:close": "included",
 				"method:next": "included",
 				"method:one": "included",
 				"method:raw": "included",

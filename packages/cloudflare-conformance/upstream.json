@@ -1,7 +1,7 @@
 {
 	"repository": "https://github.com/cloudflare/workerd.git",
-	"tag": "v1.20261123.1",
-	"commit": "4756b99d9697dab382c60cafe52447135d6cef98",
+	"tag": "v1.20261127.1",
+	"commit": "9eeb52b0c7f86c7020508db45072ad6e8dd7320d",
 	"configSchema": "src/workerd/server/workerd.capnp",
 	"testDirectories": [
 		"src/workerd/api/tests",

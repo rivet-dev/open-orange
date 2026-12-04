@@ -1561,8 +1561,9 @@ export function hasWranglerUpdateCheckStarted(): boolean {
 // as `kv_namespace` silently drops a binding. `unstable_readConfig` does not
 // return its diagnostics, so Orange captures the rendered warnings for the one
 // synchronous call and fails on each "Unexpected fields found" line that has a
-// value. An empty field binds nothing, and a newer Wrangler writes some empty,
-// such as `realtimekit: []` in 4.169, so Orange ignores those and reports them.
+// value. An empty field binds nothing, and a newer Wrangler writes one empty for
+// each binding type it knows (4.169 added `realtimekit: []`), so Orange ignores
+// those and reports them.
 function readConfigRejectingUnknownFields(
 	wrangler: WranglerApi,
 	args: Parameters<WranglerApi["unstable_readConfig"]>[0],

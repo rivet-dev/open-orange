@@ -150,9 +150,9 @@
 			"status": "partial",
 			"declarations": [
 				{
-					"kind": "class",
+					"kind": "var",
 					"name": "DOMException",
-					"signatureHashes": ["a1793405fbd1fd6e32f70f10c0ff664a04a41df8bf8e9044a68a9e219e219460"]
+					"signatureHashes": ["3ccb369d806f6a1bda2aa9fd00f444daa2c2477513b01fcd7986c6264c8f4b27"]
 				}
 			]
 		},

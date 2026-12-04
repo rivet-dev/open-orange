@@ -23,6 +23,8 @@ export abstract class SqlStorageCursor<
 	abstract get rowsRead(): number;
 	abstract get rowsWritten(): number;
 	abstract [Symbol.iterator](): IterableIterator<T>;
+	abstract close(): void;
+	abstract [Symbol.dispose](): void;
 }
 
 export abstract class SqlStorageStatement {}

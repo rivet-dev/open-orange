@@ -1,8 +1,8 @@
 {
 	"upstream": {
 		"repository": "https://github.com/cloudflare/workerd.git",
-		"tag": "v1.20261123.1",
-		"commit": "4756b99d9697dab382c60cafe52447135d6cef98"
+		"tag": "v1.20261127.1",
+		"commit": "9eeb52b0c7f86c7020508db45072ad6e8dd7320d"
 	},
 	"files": {
 		"do-alarm-test.wd-test": [
@@ -56,7 +56,7 @@
 			},
 			{
 				"path": "src/workerd/server/alarm-scheduler-test.c++",
-				"blob": "f95dfde3921abb43f793e783a32e72b68779e7bb",
+				"blob": "af62857c5b6e41d492b7451cd6034db411ca0967",
 				"tests": [
 					"AlarmScheduler restores the persisted actor_name onto the ActorKey when an alarm fires",
 					"AlarmScheduler abandons an alarm when ctx.abort() sets retryAlarm to false",
@@ -90,7 +90,7 @@
 		"do-sql-test.wd-test": [
 			{
 				"path": "src/workerd/util/sqlite-test.c++",
-				"blob": "50fa308a11d3c5382fe6711902974f898c37d196",
+				"blob": "cad00fa672c24f1e8df13d9a612ae34ef2f10fbf",
 				"tests": [
 					"SQLite Regulator",
 					"SQLite read row counters (basic)",
@@ -200,7 +200,7 @@
 		"do-websocket-hibernation-test.wd-test": [
 			{
 				"path": "src/workerd/io/hibernation-manager-test.c++",
-				"blob": "dc247d3cf49baef6f885bc838ab9e1fbad39d73a",
+				"blob": "40bdbfb8aa33b93a0c82db278ed0efc0bc6ab654",
 				"tests": [
 					"HibernationManager: eyeball close dispatches webSocketClose to worker",
 					"HibernationManager: delivering one event leaves other hibernated WebSockets registered"
@@ -210,7 +210,7 @@
 		"do-websocket-test.wd-test": [
 			{
 				"path": "src/workerd/io/hibernation-manager-test.c++",
-				"blob": "dc247d3cf49baef6f885bc838ab9e1fbad39d73a",
+				"blob": "40bdbfb8aa33b93a0c82db278ed0efc0bc6ab654",
 				"tests": [
 					"HibernationManager: smoke (create, accept, query)",
 					"HibernationManager: DO sends string message to eyeball",

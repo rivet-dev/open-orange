@@ -1,9 +1,9 @@
 {
 	"schemaVersion": 1,
 	"source": {
-		"apiInventorySha256": "06b0d1e647eba700b386fbf8a8c20c915b9926488d1807a9fbb0afb98e73c4c5",
-		"compatibilityDate": "2026-11-23",
-		"workerdVersion": "1.20261123.1"
+		"apiInventorySha256": "39de62867f0676ed1453e343e2a28359e261ede535f8b6259ce8d96d6f1c30bf",
+		"compatibilityDate": "2026-11-27",
+		"workerdVersion": "1.20261127.1"
 	},
 	"globals": [
 		{
@@ -279,9 +279,9 @@
 		{
 			"declarations": [
 				{
-					"kind": "class",
+					"kind": "var",
 					"signatureHashes": [
-						"a1793405fbd1fd6e32f70f10c0ff664a04a41df8bf8e9044a68a9e219e219460"
+						"3ccb369d806f6a1bda2aa9fd00f444daa2c2477513b01fcd7986c6264c8f4b27"
 					]
 				}
 			],

@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"source": {
 		"path": "cloudflare-runtime.d.ts",
-		"sha256": "06b0d1e647eba700b386fbf8a8c20c915b9926488d1807a9fbb0afb98e73c4c5",
+		"sha256": "39de62867f0676ed1453e343e2a28359e261ede535f8b6259ce8d96d6f1c30bf",
 		"typescriptVersion": "5.9.3"
 	},
 	"moduleSpecifiers": [
@@ -1843,257 +1843,6 @@
 			],
 			"signatureHashes": [
 				"c5b648cb80329891dee52c7ac7780c0ee1d6ffaaae264f4fc19928accb3f80e0"
-			]
-		},
-		{
-			"kind": "class",
-			"members": [
-				{
-					"kind": "constructor",
-					"name": "constructor",
-					"signatureHashes": [
-						"73c52deb115a94a9d10e881511574ac03a03b6cfc319f0daf19de5620f1e9462"
-					]
-				},
-				{
-					"kind": "getter",
-					"name": "stack",
-					"signatureHashes": [
-						"d650d088d3105969e9779b5dac742a3b6d0379a5746d2867c6260f1d1b292fda"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "ABORT_ERR",
-					"static": true,
-					"signatureHashes": [
-						"be1fcc25393364e2d0d164495ad3d2420068395eb419f2fcb5d21178ba4b454b"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "code",
-					"signatureHashes": [
-						"bf69a918b899e5986b97233675bde53847735ff0c35697ade7309878addbf9a1"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "DATA_CLONE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"48082423257926ce17be15e76edd151e854fa3c3951b1a0f38bba9ea29d7a324"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "DOMSTRING_SIZE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"e4d5a32b3a37a6a25a5318d20fe09f1dcbc94abb0242487d41eb9e141fe7e796"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "HIERARCHY_REQUEST_ERR",
-					"static": true,
-					"signatureHashes": [
-						"816796e4548cad157de9477e2ff3ac716c989180fa758f2ff2c853c84981d906"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INDEX_SIZE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"7a04f3c2b5392df74661532b643b9d65f1fcfcff8bdfcc55605a6a31e4013275"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INUSE_ATTRIBUTE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"df0e7f1b5cf6727a0c2cd4b509e45fcb3c39009dfd750f8c39d7be113c5e80af"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INVALID_ACCESS_ERR",
-					"static": true,
-					"signatureHashes": [
-						"7363e97589d3d973cfc7d1b5158be34a74ee1e8a5e16826812a1ccc49c49fd3e"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INVALID_CHARACTER_ERR",
-					"static": true,
-					"signatureHashes": [
-						"dcb5a602df980225ca540aecf138901f3040695d048cf9e46bc30160548959f8"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INVALID_MODIFICATION_ERR",
-					"static": true,
-					"signatureHashes": [
-						"ad4144d535e18f0dc6ece5d6e5a8dee61c83501da632f5f2f1c523e437729607"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INVALID_NODE_TYPE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"0d1cad730c6d3216686fa47479835532f954c084c41613638882d781b1e0f241"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "INVALID_STATE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"35bd88594c81ce0c0c340176b73f52934aead773024b62520ab2573822eb1e43"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "message",
-					"signatureHashes": [
-						"f5f2408d3d402f8bdf6df82bdcd28d6a6ab99746fd208ed0e61da7dfca43592e"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "name",
-					"signatureHashes": [
-						"c2a12001c9d2b754abb565686758f5bd5be0ba3f82f7fa76fd94aa64dc0bd205"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "NAMESPACE_ERR",
-					"static": true,
-					"signatureHashes": [
-						"2a4d66182949059d35a4d31f2333d48e408cf58968864dd627432359f1244694"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "NETWORK_ERR",
-					"static": true,
-					"signatureHashes": [
-						"b84a3c4e6403b786add519bff3609e42232940b2e23e2fc9a8062100a28e9059"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "NO_DATA_ALLOWED_ERR",
-					"static": true,
-					"signatureHashes": [
-						"36ca91cf3b2d5032cbd648e7701e3dd98d30d28c61ad67aaf8be5199064a6c8a"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "NO_MODIFICATION_ALLOWED_ERR",
-					"static": true,
-					"signatureHashes": [
-						"97944eb3f634a034f90426c627840dfe07f8db179acde81384c6e7685ecb3540"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "NOT_FOUND_ERR",
-					"static": true,
-					"signatureHashes": [
-						"7aa6ff34340f23b23845f192a794d2ed2146f45f34739c2e80d235f46b308318"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "NOT_SUPPORTED_ERR",
-					"static": true,
-					"signatureHashes": [
-						"2f56555a1a1c01ac0678bc4b46b96f3824e8994eb4462851da1c24ea033154a1"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "QUOTA_EXCEEDED_ERR",
-					"static": true,
-					"signatureHashes": [
-						"280898091fbe06bfaa300b1a24214f93fe0636436419e6a31ab8635d9cbeebbe"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "SECURITY_ERR",
-					"static": true,
-					"signatureHashes": [
-						"4f716f2f1858c51726e971600ab0d39e8ab3ee980b7e14e10c3cee53a4ee06b1"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "SYNTAX_ERR",
-					"static": true,
-					"signatureHashes": [
-						"b6a3ee1c1d4a86e94ccb03e11a8c9e11698675d5f54e3027769628693d442ee6"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "TIMEOUT_ERR",
-					"static": true,
-					"signatureHashes": [
-						"d5a0bb90ef4f50503c052854000db51cc5f67ccdc210cde40c348f837bd2bb61"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "TYPE_MISMATCH_ERR",
-					"static": true,
-					"signatureHashes": [
-						"bca5c3f874577b0730305c366365a3e25fefa9a10cf9710a48cdb7053a1ee1ad"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "URL_MISMATCH_ERR",
-					"static": true,
-					"signatureHashes": [
-						"6b46a132998159d8f4990de4c4b7cb1edf1530dd5c307ad99a2bd40d879425fc"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "VALIDATION_ERR",
-					"static": true,
-					"signatureHashes": [
-						"25ec39af4180d083c74c5cbd09a7aeeaa64018040be3d46954bf7ad1a8c80c01"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "WRONG_DOCUMENT_ERR",
-					"static": true,
-					"signatureHashes": [
-						"e7fb72b8287d22c0024bd38299da9c9c08ba6a36d9c2f9c136d1e73e730eb99b"
-					]
-				},
-				{
-					"kind": "setter",
-					"name": "stack",
-					"signatureHashes": [
-						"bacd052bbd7424cd2be28384c1f464aa79eeadb775673147821d667744c7f9e2"
-					]
-				}
-			],
-			"name": "DOMException",
-			"signatureHashes": [
-				"a1793405fbd1fd6e32f70f10c0ff664a04a41df8bf8e9044a68a9e219e219460"
 			]
 		},
 		{
@@ -3955,14 +3704,14 @@
 					"kind": "method",
 					"name": "setAttribute",
 					"signatureHashes": [
-						"55ddbbfcd356d52218a5999204cdaf14dbacbe493fdab9241c49caf2e0b34501"
+						"ab160225233bbf4f141c8157fe917a3ee91e93404597dc11a303cc812179ba2d"
 					]
 				},
 				{
 					"kind": "method",
 					"name": "setAttributes",
 					"signatureHashes": [
-						"7ea68a7710ae2ab69dbddc192033040b36b2150db8951d0d1ec2710a2934babd"
+						"3c1442803c54ba17de104bebc517c063930bf319b9364d2c05f8e20efcfbef69"
 					]
 				},
 				{
@@ -3989,7 +3738,7 @@
 			],
 			"name": "Span",
 			"signatureHashes": [
-				"5e1dada7704b3fa7f66064bf562bd6618e2083f9a3d9a3d4bca49df985d5acf1"
+				"3f5c931c03520f671e6149a34a5b0ceff83ae0d8cc9b8c1dec6ed0eb4a51bb23"
 			]
 		},
 		{
@@ -4121,6 +3870,13 @@
 				},
 				{
 					"kind": "method",
+					"name": "close",
+					"signatureHashes": [
+						"35ba73126c3454a53dd5f8527f6e9075122ffdfeffd1b14c04df827b6db17f69"
+					]
+				},
+				{
+					"kind": "method",
 					"name": "next",
 					"signatureHashes": [
 						"1031a54171e586f28b6340c662688edb68053a361256c04588359fbc2760f16a"
@@ -4157,7 +3913,7 @@
 			],
 			"name": "SqlStorageCursor",
 			"signatureHashes": [
-				"3bf6705b690b33f4469e0d4d270831c58ea25f5886f8f327d2b81d5adc58370c"
+				"7d3143cc6228164a1e66cf32f315dc935a4e44fde963a17d9da335d2b5531de2"
 			]
 		},
 		{
@@ -8156,7 +7912,7 @@
 					"kind": "method",
 					"name": "send",
 					"signatureHashes": [
-						"4aab139594e74332235d88ff124a14e66570907665f970ade3b902ab8ed8899b"
+						"e78a84ae42e00fa681a95e97f69b1e86e621fafc0b6fd5608a28de29069d0063"
 					]
 				},
 				{
@@ -8189,6 +7945,34 @@
 				},
 				{
 					"kind": "property",
+					"name": "onclose",
+					"signatureHashes": [
+						"0a6e189091647fc7e5fe845354cbed5ae742421a9f97d3c37c072a8c3e340fb1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "onerror",
+					"signatureHashes": [
+						"cbd8a528f1e6758c041714586630aace09c56219b69f0339203cb9ddc620f0a9"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "onmessage",
+					"signatureHashes": [
+						"07ecd4fba6c0086f245b410d22227ea79d21bc43408466d7fce07d527bd96925"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "onopen",
+					"signatureHashes": [
+						"3444280e5de4cc40f7bcf330cebccde761db1221d2c920d6eb05e41f94651d9f"
+					]
+				},
+				{
+					"kind": "property",
 					"name": "protocol",
 					"signatureHashes": [
 						"1df534991d8ae46ead7319f3e436f43a654d6a647c5d22a54ce65d38f6b6d37a"
@@ -8211,7 +7995,7 @@
 			],
 			"name": "WebSocket",
 			"signatureHashes": [
-				"fc046289619e7c898b11f85dc439427dc4db4327999880f4e7da2b20e6220e9a"
+				"e585c68bfbde9fde696805b90daa3e85bfe7ec36897c79bd6ab311f8c8375edf"
 			]
 		},
 		{
@@ -8351,6 +8135,123 @@
 			"name": "QueueEvent",
 			"signatureHashes": [
 				"af853f26efcaf066ecf262fd61ca66263e889360550a2c689e97445186ff2463"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "method",
+					"name": "addParticipant",
+					"signatureHashes": [
+						"4570945e23e85dc9b9ffbe6bbe9321abb2dea0fc61867d9ed22084094112a892"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "ai_config",
+					"optional": true,
+					"signatureHashes": [
+						"55c0218262d7e4c90d5f4fb9117bc3f3164eaaa6e4918022295ec406a4731610"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "created_at",
+					"signatureHashes": [
+						"9fd3334b51daa384d30852cf2cdb33d1879d472169322845e94922745b7cbd96"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "id",
+					"signatureHashes": [
+						"42858c104d95ad943e3b088bc0da96d86ba9a8580ea905d943817fcd9b8cb5be"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "live_stream_on_start",
+					"optional": true,
+					"signatureHashes": [
+						"ed2872662873622c64b1bfc01dd79d64827578ffecf45d87ba92bb0e9235fcf9"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "persist_chat",
+					"optional": true,
+					"signatureHashes": [
+						"3b06f634084f78e84ba2eabc98a84265014e18afa64d251db925435a48f33fe4"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "record_on_start",
+					"optional": true,
+					"signatureHashes": [
+						"310f3563339d747cf6327512caf2602cda747bb2aff88162f2a8babc1b4fdb9d"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "recording_config",
+					"optional": true,
+					"signatureHashes": [
+						"0c5e3d2bbe3c6cf6bafcb531246cf1944ab000b6a7bdf959694f6a710cfa8f4a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "session_keep_alive_time_in_secs",
+					"optional": true,
+					"signatureHashes": [
+						"5035b09ec5a67f4da89227f90aeb5c331796bde7ae79e9fc5379611bc26f2994"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "status",
+					"optional": true,
+					"signatureHashes": [
+						"8ff5867cf38ca74706e08c2c3b1150847373d4c5b26f7f4ead43f4651b5e9cb4"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "summarize_on_end",
+					"optional": true,
+					"signatureHashes": [
+						"eda4e1fbc643a3546edd5d392c3ac0f3670963d3f524ac71ca5bf8b280db952c"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "title",
+					"optional": true,
+					"signatureHashes": [
+						"3fa11fbc881320cff422530640ebc44543ec98979a4c6b55ceb444ac990e6681"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "transcribe_on_end",
+					"optional": true,
+					"signatureHashes": [
+						"71853518786265c76268f88b140e16566d0222489bbb587ea243d054880c0dc3"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "updated_at",
+					"signatureHashes": [
+						"604a70db7749ca92a7932012deb762c4d9857bf85709903cbfc3431e30c3dd1d"
+					]
+				}
+			],
+			"name": "RealtimeKitMeeting",
+			"signatureHashes": [
+				"76d019aec487f72f3cb77d8749ec028bec278da16e0ade8a052c3168cae13869"
 			]
 		},
 		{
@@ -10007,6 +9908,22 @@
 			"members": [
 				{
 					"kind": "method",
+					"name": "createMeeting",
+					"signatureHashes": [
+						"6e083ffc644532ebe91b1cba7e12ccdb18694848075542e834d7d5366d6bcccc"
+					]
+				}
+			],
+			"name": "RealtimeKitBinding",
+			"signatureHashes": [
+				"890eb4fbff60e721da173a908de72ff39cbd83c8a42b3b8de25a466f097f2c08"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "method",
 					"name": "createMultipartUpload",
 					"signatureHashes": [
 						"da583f2785201954c6d6c59baebc92e7c80e26bc4093a0a64f2e2b667a561ac0"
@@ -10797,13 +10714,6 @@
 				},
 				{
 					"kind": "property",
-					"name": "raw",
-					"signatureHashes": [
-						"86878a2624bc1ad4966ff14a0c7414509b29c0b0f348c0d46299af90db68cd81"
-					]
-				},
-				{
-					"kind": "property",
 					"name": "rawSize",
 					"signatureHashes": [
 						"339029bee2e7a312f93d3a753669eee210cf33b6d043c419708adfb8ccdb0112"
@@ -10812,7 +10722,7 @@
 			],
 			"name": "ForwardableEmailMessage",
 			"signatureHashes": [
-				"9776bd0ee4aac28b5b489e170fb992f5406fa8b43cffe094ec471c8c4c5f407b"
+				"002bee0c3f914a933d43794beab6a42cf6735715c431595d552053b51a8a03ec"
 			]
 		},
 		{
@@ -10976,6 +10886,22 @@
 			"name": "CloudflareAccessContext",
 			"signatureHashes": [
 				"7b781e9dabbb8dec51a35fa85d70c385e819c48feeb1f2b63e3429f963fe36f9"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "method",
+					"name": "getToken",
+					"signatureHashes": [
+						"dd68aebd217d0a5f166e535862797df575743e66926634a5593e8a2189b49f92"
+					]
+				}
+			],
+			"name": "OidcTokenBinding",
+			"signatureHashes": [
+				"a63d92ea43a22b1d0fe5ab78672ea49b4169ae5a3b0abe0527528545dc78ce62"
 			]
 		},
 		{
@@ -12218,6 +12144,211 @@
 			"members": [
 				{
 					"kind": "property",
+					"name": "ABORT_ERR",
+					"signatureHashes": [
+						"99a33736a25ffe5df94fcea0536c59bd4dab6b0607cdebdc3e7a82462976f7af"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "code",
+					"signatureHashes": [
+						"bf69a918b899e5986b97233675bde53847735ff0c35697ade7309878addbf9a1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "DATA_CLONE_ERR",
+					"signatureHashes": [
+						"eeda122b1638c37b31899496dd6f2d66a3a5c9367d47dccd394cfe67971b489d"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "DOMSTRING_SIZE_ERR",
+					"signatureHashes": [
+						"943f9bf591f3e010c4f735142b5293c1692285326b7a0005758834b38a69ca3f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "HIERARCHY_REQUEST_ERR",
+					"signatureHashes": [
+						"3ceaf4d4d26a7b62340cd44afbbd02e32f7c931219346b7ffc891a168e5362b7"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INDEX_SIZE_ERR",
+					"signatureHashes": [
+						"fdf3148a6d69ac8a8429a8ee7f8f35a7102b72f5238193a02b94591035d8fe28"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INUSE_ATTRIBUTE_ERR",
+					"signatureHashes": [
+						"dc980a064462f2a071b10474f98e7cb0f2cd944545c74007de9cd02404fef76f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_ACCESS_ERR",
+					"signatureHashes": [
+						"dfe4724d4bc1e5a8c19fbb05dff2325133924554b2af0b92ff9362d5e92cf785"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_CHARACTER_ERR",
+					"signatureHashes": [
+						"7242364a4433fc5b3ba8df62329b332b35e4f7cbc4093a5da8bf6322eebf30d1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_MODIFICATION_ERR",
+					"signatureHashes": [
+						"9149a115dc4733a0d9299a250cd59d70a84ac751b2f4882a9f32a4f7addb20aa"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_NODE_TYPE_ERR",
+					"signatureHashes": [
+						"92b874eda9677d5bf4e9ded8b15869f29dfebacfdaf9dd71840a03820a158876"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_STATE_ERR",
+					"signatureHashes": [
+						"3391b74c13856b7ee6f057280e2e9402c921a8a4e756e247f0b43d093bc8388f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "message",
+					"signatureHashes": [
+						"f5f2408d3d402f8bdf6df82bdcd28d6a6ab99746fd208ed0e61da7dfca43592e"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "name",
+					"signatureHashes": [
+						"c2a12001c9d2b754abb565686758f5bd5be0ba3f82f7fa76fd94aa64dc0bd205"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NAMESPACE_ERR",
+					"signatureHashes": [
+						"593e216b93c7f26aaaaaed5fcb60ad4ce7fc34b00c1ddd4c35f8f28c6baf2325"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NETWORK_ERR",
+					"signatureHashes": [
+						"e0e5cf515da921a1dabf46480b723042b1a4183361102347510bedfb00cc720a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NO_DATA_ALLOWED_ERR",
+					"signatureHashes": [
+						"a12062dbbb3e2ea6009d40510f30a6021c5e67369643524b02a2b8020a37eb4b"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NO_MODIFICATION_ALLOWED_ERR",
+					"signatureHashes": [
+						"ee4c95ad99bc959fec27af945338bb96d3f0917df859650db68d400fa9dc319a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NOT_FOUND_ERR",
+					"signatureHashes": [
+						"6bc176cb07b006c41d1ff4f0e8922439ca164ce99b60ce4e162524cb219e684b"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NOT_SUPPORTED_ERR",
+					"signatureHashes": [
+						"5ec664b56ce6587522415ef67e9429f96ea3bf2ad2b0e31479381699360536ed"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "QUOTA_EXCEEDED_ERR",
+					"signatureHashes": [
+						"e54dcabc20d8e29bc2289881d14ee73be99639f6baf4d6e131f78449cc11049c"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "SECURITY_ERR",
+					"signatureHashes": [
+						"4be70193c035b309694930ec6719f7c073f57eb0c8091f25fa68bec58db6f35a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "SYNTAX_ERR",
+					"signatureHashes": [
+						"8ee9da817cef852fabf167f44d5d04bd42438046a7b3f109acbc38f7ca4f65a3"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "TIMEOUT_ERR",
+					"signatureHashes": [
+						"49ee98d69f518af262fc1858ed74e7bd2f20717eba316c0fd61ff436c80d450e"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "TYPE_MISMATCH_ERR",
+					"signatureHashes": [
+						"cfa661dca720696fd659a1646103f9b6011e1bb3e37f212a17a727b0ccec7126"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "URL_MISMATCH_ERR",
+					"signatureHashes": [
+						"d74cef1a8d938cc8e5d8722176254100d14ad34843005dd4a260969ded61ddb1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "VALIDATION_ERR",
+					"signatureHashes": [
+						"b9e324475ad05b2ab962fc41a0309e43bdeb3304748d9233cdb3a6a24022e6ea"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "WRONG_DOCUMENT_ERR",
+					"signatureHashes": [
+						"c7f53cda47ec19686a64c95bb4f7c00ed9a502d4cfdc2554f0595b532985692f"
+					]
+				}
+			],
+			"name": "DOMException",
+			"signatureHashes": [
+				"8bdb1f44d41e45814f33f6683f29115e358f142c76cfffa9bbef752b17dcb818"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
 					"name": "abort",
 					"optional": true,
 					"signatureHashes": [
@@ -12260,6 +12391,102 @@
 			"name": "UnderlyingSink",
 			"signatureHashes": [
 				"8620f4da83347fbc0d31008b166d440bc15737346fb1c938f2183c51dabbeda1"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "access_key",
+					"optional": true,
+					"signatureHashes": [
+						"58a100e0afaa4421bde10c4cb20bbb6c64b192b0f0f615062f3b8ac619c98072"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "auth_method",
+					"optional": true,
+					"signatureHashes": [
+						"1da23929745d4580191236becfc92eccbfcc1fa2fe8541d054e4ac64064008a5"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "bucket",
+					"signatureHashes": [
+						"db0e7f30e6de22ff9ea265925e3f278abb178eafbcd8fdca1f0b703e21d26b8a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "host",
+					"optional": true,
+					"signatureHashes": [
+						"954c54a04878d509cae916bb4acc6b49056d684fe93a19cad52dff8bdb982d73"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "password",
+					"optional": true,
+					"signatureHashes": [
+						"5be85f598fd57db52c4fe8a9be1ea22f415c3aa4979270b9eabbf1ece9f01743"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "path",
+					"optional": true,
+					"signatureHashes": [
+						"61606cbe2f315d3974c4657917c38d27cc381bc5291d9b98e8b0021477f2050f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "port",
+					"optional": true,
+					"signatureHashes": [
+						"a8aa8eccec377b3aad2a2238d07a8c289b79118c88b251d3a2be320f88f7c9b0"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "private_key",
+					"optional": true,
+					"signatureHashes": [
+						"647364d686f43ddf702f53fd328783d25768ead93bb13267431ee3403efb9c0e"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "region",
+					"optional": true,
+					"signatureHashes": [
+						"b46e80f9c1b2fc99f7d20cdb6eb0945a570b798fdaa00721ef7fe8ea3ff277fa"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "secret",
+					"optional": true,
+					"signatureHashes": [
+						"c9067985ae2077a63a2b7a3f6d7e8f9b02dc342607a60b530ed8156e57bd6fb7"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "username",
+					"optional": true,
+					"signatureHashes": [
+						"a1ef4cef93c5784accd4060b73e52883e8ab05a5a488df9f700a7a9d697ed770"
+					]
+				}
+			],
+			"name": "RealtimeKitStorageConfigBase",
+			"signatureHashes": [
+				"89847cd879b234051acd80204f3fd8fe8cdc4bfe8fdd19d38e69e9cb3aec9f34"
 			]
 		},
 		{
@@ -12658,6 +12885,87 @@
 			"name": "SubtleCryptoEncryptAlgorithm",
 			"signatureHashes": [
 				"7d68053c61f7aa0a1761a81411eb1b245236a0b258bfa897e68f53199545cebb"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "ai_config",
+					"optional": true,
+					"signatureHashes": [
+						"55c0218262d7e4c90d5f4fb9117bc3f3164eaaa6e4918022295ec406a4731610"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "live_stream_on_start",
+					"optional": true,
+					"signatureHashes": [
+						"80aadaa42c18032de9a28eb5e091ea2da5efbd9bb6788a13f01a3515d46a7350"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "persist_chat",
+					"optional": true,
+					"signatureHashes": [
+						"3b06f634084f78e84ba2eabc98a84265014e18afa64d251db925435a48f33fe4"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "record_on_start",
+					"optional": true,
+					"signatureHashes": [
+						"857d8156709c30461e05e21174c016127428d7099c341f6dbedbcfdd9bf82a58"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "recording_config",
+					"optional": true,
+					"signatureHashes": [
+						"c81a3679eac768041fc78536a18d9471abfaaf01a6cc4e7848393d9de11ea6e5"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "session_keep_alive_time_in_secs",
+					"optional": true,
+					"signatureHashes": [
+						"5035b09ec5a67f4da89227f90aeb5c331796bde7ae79e9fc5379611bc26f2994"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "summarize_on_end",
+					"optional": true,
+					"signatureHashes": [
+						"eda4e1fbc643a3546edd5d392c3ac0f3670963d3f524ac71ca5bf8b280db952c"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "title",
+					"optional": true,
+					"signatureHashes": [
+						"4b12e8cb178b15c06882a8e6a6de156b2251395ad5b0c72972c3446abdb6cbac"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "transcribe_on_end",
+					"optional": true,
+					"signatureHashes": [
+						"71853518786265c76268f88b140e16566d0222489bbb587ea243d054880c0dc3"
+					]
+				}
+			],
+			"name": "RealtimeKitCreateMeetingOptions",
+			"signatureHashes": [
+				"ad3f462f7fef8ab57fb7a58581a767f00d93218687bc3055d637f041bb6789d3"
 			]
 		},
 		{
@@ -14015,6 +14323,71 @@
 			],
 			"signatureHashes": [
 				"25ed89584beb9997258c59ba95e2105b643da42571adcda22cd329ea78aad3e1"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "audio_config",
+					"optional": true,
+					"signatureHashes": [
+						"3af90037a4a26cbac757b3d391bb85b12e5acf3b49457ba63f9b66723adb22c6"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "file_name_prefix",
+					"optional": true,
+					"signatureHashes": [
+						"5eab7b3eebacce2aeb06c4a398f423eec3c98237dc949347d6810a46362c1ef4"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "live_streaming_config",
+					"optional": true,
+					"signatureHashes": [
+						"ceb7a204dd012ed9d72dcf6ea86471a545a16b6ccbfa5901987debc59091c281"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "max_seconds",
+					"optional": true,
+					"signatureHashes": [
+						"49bef56182e572333958fdfe3d99b413c2458c2133febd2cd43948e6bce48fc5"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "realtimekit_bucket_config",
+					"optional": true,
+					"signatureHashes": [
+						"83c32471d64906fd8026b7a9841a77f4a068618aeb255c59fa2024b56bbd93cd"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "storage_config",
+					"optional": true,
+					"signatureHashes": [
+						"2e7663eb1127e0c6bb9cff1a5575b2266dda9def1d69ba8ebdc57ce8036b6d08"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "video_config",
+					"optional": true,
+					"signatureHashes": [
+						"8309b3909367fb0317d7615fdf898d8c29dec9fd66bf0b6d1a04f64c02e71375"
+					]
+				}
+			],
+			"name": "RealtimeKitRecordingConfig",
+			"signatureHashes": [
+				"9accb8a75b30431163477aa533ad213d6f60fa48f32d46d20e54dbd67644ccb3"
 			]
 		},
 		{
@@ -17043,6 +17416,39 @@
 				{
 					"kind": "property",
 					"name": "channel",
+					"optional": true,
+					"signatureHashes": [
+						"6c0b2a83b6f1315eebf6f250f4a8734ddb67891dd51a0d11f6681f04ce69f8eb"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "codec",
+					"optional": true,
+					"signatureHashes": [
+						"3cae3c5f6d99bfd8aff682a001d5e27594c99f91cdaa762a775ddaa817fd7b81"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "export_file",
+					"optional": true,
+					"signatureHashes": [
+						"dfee02e6a8e6139862db4bba897bf7d1143fb16d6a7e067a101bd7afea1b0a05"
+					]
+				}
+			],
+			"name": "RealtimeKitAudioConfig",
+			"signatureHashes": [
+				"3b1c343533dde5c3b3eef749ae38443ee58f750183217a5d16375278251c00a9"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "channel",
 					"signatureHashes": [
 						"b34ebcedcd6b70bad0d22ffddf5aa3283f0f0e3b2f4d2db329946b1b34ab3042"
 					]
@@ -17929,6 +18335,55 @@
 			"name": "TraceItemHibernatableWebSocketEventInfoClose",
 			"signatureHashes": [
 				"c9fe9ff5f808837008e43603165b28b7044f5bb730159297ddd3a15c2e2f4753"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "codec",
+					"optional": true,
+					"signatureHashes": [
+						"604a5aaecf56862f10bee12cb23f24a8164a8eaa9fd932bc3ac78933f601a600"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "export_file",
+					"optional": true,
+					"signatureHashes": [
+						"dfee02e6a8e6139862db4bba897bf7d1143fb16d6a7e067a101bd7afea1b0a05"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "height",
+					"optional": true,
+					"signatureHashes": [
+						"b36de098f52b1890820fbccd01cb2d22d8a465b2d7609c54576fecab78f9ea82"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "watermark",
+					"optional": true,
+					"signatureHashes": [
+						"7e17ace39b6c0becf6e18074625ed5ed9401d6f7dc3606b54efa6295da594480"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "width",
+					"optional": true,
+					"signatureHashes": [
+						"9496ce6726afe96ae0ca7f9a6592f2937ef9897ffed6437ecc435fdafd0d09e6"
+					]
+				}
+			],
+			"name": "RealtimeKitVideoConfig",
+			"signatureHashes": [
+				"9f89e6526d61d1d6ba2495bab19a98e6f3eed492a57efe74a04429631256f2d0"
 			]
 		},
 		{
@@ -18891,6 +19346,89 @@
 			"members": [
 				{
 					"kind": "property",
+					"name": "created_at",
+					"signatureHashes": [
+						"de9627de982b95c4561bd88831bca640c608cb8441f5e0a4ea3426c0f6ecd7ec"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "custom_participant_id",
+					"signatureHashes": [
+						"bae7984b0f06172c685fe42a129ef4d764ab984e5af3e2dfac872071263d258f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "expires_on",
+					"optional": true,
+					"signatureHashes": [
+						"429b5d280fb831922d13d7ff7d9b040ce34fddf8a90a4d90db45749924737836"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "id",
+					"signatureHashes": [
+						"3046801a00cfd5fd022260ff28080d070925c573443a89e554609181304f1a48"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "name",
+					"optional": true,
+					"signatureHashes": [
+						"acf55dc1041f2ca5172540020fbfe089fd20c7687167a663826f447132508caf"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "not_before",
+					"optional": true,
+					"signatureHashes": [
+						"1699e6cb9c96d00b8950dc3ee62d0ccf0b235d448540070fa717ef5dc7db5da3"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "picture",
+					"optional": true,
+					"signatureHashes": [
+						"4e068fac92aa01f8d7003e1ca398ef30f3be676ac6903c2c7208109f982d48d5"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "preset_name",
+					"signatureHashes": [
+						"609fd9dafbacef3d272d7c785a43e749ec47f47c543fa6af3628aa0e8ef1724d"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "token",
+					"signatureHashes": [
+						"6825d76ae936c4fa9acf7ae4af0817486355ed79bd684d92a002e87ff20277f1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "updated_at",
+					"signatureHashes": [
+						"c7f91c7766a4af71a67ab73c5830628dff9658f6e1bda42a5e68f124b9edbd92"
+					]
+				}
+			],
+			"name": "RealtimeKitParticipant",
+			"signatureHashes": [
+				"937d4423843bb3082961f2ca3641b4a0d594751731ad1938083746aeceb86e52"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
 					"name": "createdAt",
 					"signatureHashes": [
 						"41c6810862e732c7c8f284407177844df5effb41f48c9c60bbd12979a45e4883"
@@ -19588,6 +20126,53 @@
 			"name": "BrowserRunJsonBaseOptions",
 			"signatureHashes": [
 				"abd0eaf009284e349b9061bf9d15597e25135051c3ce4e23f75dab1a9b0af375"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "custom_participant_id",
+					"signatureHashes": [
+						"bae7984b0f06172c685fe42a129ef4d764ab984e5af3e2dfac872071263d258f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "name",
+					"optional": true,
+					"signatureHashes": [
+						"acf55dc1041f2ca5172540020fbfe089fd20c7687167a663826f447132508caf"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "picture",
+					"optional": true,
+					"signatureHashes": [
+						"4e068fac92aa01f8d7003e1ca398ef30f3be676ac6903c2c7208109f982d48d5"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "preset_name",
+					"signatureHashes": [
+						"609fd9dafbacef3d272d7c785a43e749ec47f47c543fa6af3628aa0e8ef1724d"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "token",
+					"optional": true,
+					"signatureHashes": [
+						"fc47248f92ecf532c299ae1049962fca0598d5bb8b5f9cf07c644f8e1d815a18"
+					]
+				}
+			],
+			"name": "RealtimeKitAddParticipantOptions",
+			"signatureHashes": [
+				"8256dcab2bdec8600ca093c81060087f3c6c00d5614610e04f73c7f2f0d1d4cc"
 			]
 		},
 		{
@@ -20441,6 +21026,22 @@
 			"members": [
 				{
 					"kind": "property",
+					"name": "enabled",
+					"signatureHashes": [
+						"d3323d0e066a4af1771203a583d17a68ef059a1c1da8f24cd1265cae06c0aa39"
+					]
+				}
+			],
+			"name": "RealtimeKitBucketConfig",
+			"signatureHashes": [
+				"6614ba7cafcb52022b9fde30edbf263b74b05de305b93e4ef47f4a2eb69855ce"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
 					"name": "end",
 					"optional": true,
 					"signatureHashes": [
@@ -20927,6 +21528,31 @@
 			"name": "KVNamespaceListKey",
 			"signatureHashes": [
 				"748f1b60579445a3047ee6d457b4ca8f22cab47035b46928f96f18aa38e6d28d"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "expires_on",
+					"optional": true,
+					"signatureHashes": [
+						"429b5d280fb831922d13d7ff7d9b040ce34fddf8a90a4d90db45749924737836"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "not_before",
+					"optional": true,
+					"signatureHashes": [
+						"1699e6cb9c96d00b8950dc3ee62d0ccf0b235d448540070fa717ef5dc7db5da3"
+					]
+				}
+			],
+			"name": "RealtimeKitParticipantTokenValidity",
+			"signatureHashes": [
+				"8175a91ad73bb39f835dea4803fc98d7f5c195242e403e1813185a3300599f48"
 			]
 		},
 		{
@@ -23917,6 +24543,13 @@
 				},
 				{
 					"kind": "property",
+					"name": "raw",
+					"signatureHashes": [
+						"86878a2624bc1ad4966ff14a0c7414509b29c0b0f348c0d46299af90db68cd81"
+					]
+				},
+				{
+					"kind": "property",
 					"name": "to",
 					"signatureHashes": [
 						"3bbd82aac0126ca9fcb4ac5d08bbed29932060e3116c7f43a3450abca4dc429c"
@@ -23925,7 +24558,7 @@
 			],
 			"name": "EmailMessage",
 			"signatureHashes": [
-				"deb94ebbcbf777260cfe57d7c23db52dd1a3030a5965991b54a71b6dc43b829e"
+				"07f5859724396110c8871a1e65a986e60720b17449da260fc9ac948bf818a809"
 			]
 		},
 		{
@@ -25584,6 +26217,39 @@
 			"members": [
 				{
 					"kind": "property",
+					"name": "keywords",
+					"optional": true,
+					"signatureHashes": [
+						"8265a9afccf8d3b7e9cb3f586d38b5c1d96eb47d2d49858f2337945df7f2b7dc"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "language",
+					"optional": true,
+					"signatureHashes": [
+						"9f4361a802543131d7b2e8f7d337fe28cd72d90316c69cef43ae3dd7b6fc681b"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "profanity_filter",
+					"optional": true,
+					"signatureHashes": [
+						"840d7ba655ad9c44cb1b04be3614dfd63f2d9bac45f4c26f76b6e03cab1230a0"
+					]
+				}
+			],
+			"name": "RealtimeKitTranscriptionConfig",
+			"signatureHashes": [
+				"bd09c57f4a3b44e98ae7cc6f5388c10ea4fadf9a343e28c435fa9ed99ebad470"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
 					"name": "kid",
 					"signatureHashes": [
 						"a7e39b7f8f15f8b36bfd9a3e2a4c36bda4bf14a24f9c7fe625bfa584ae06f935"
@@ -26704,7 +27370,7 @@
 					"kind": "property",
 					"name": "value",
 					"signatureHashes": [
-						"8d4ce9661f3d9b52fac8be9a293f84cac906894ca9fc7296823e4c1d4ec9bac6"
+						"a4896f32eef1eae1fc91ad2dcf7c34517a6f4fc1e9115e4daf56914ab931fafa"
 					]
 				}
 			],
@@ -26713,7 +27379,7 @@
 				"TailStream"
 			],
 			"signatureHashes": [
-				"dd95f8a342f2a15bf25d1ed9418c166a5b48d4e968f048d1fc67e7d40b48c1c4"
+				"4d2015141269fe5b1fb40caa1b859cb6dd8d8183201b0f3fb26b47200cda85b4"
 			]
 		},
 		{
@@ -27447,6 +28113,23 @@
 			"members": [
 				{
 					"kind": "property",
+					"name": "rtmp_url",
+					"optional": true,
+					"signatureHashes": [
+						"f951cf904ddf3e9495204bf37accdaaea46a52dd4bbaf565d9d50ed1104ee276"
+					]
+				}
+			],
+			"name": "RealtimeKitLivestreamingConfig",
+			"signatureHashes": [
+				"d078f0a39fb86af7310a2300fb4ee039d232c03dc15f39ffba99cc57accc4f05"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
 					"name": "scheduledTime",
 					"signatureHashes": [
 						"483158182763a784d36c2804d9e777ef743707f381dd1c290b96d473e2c84bcc"
@@ -27728,6 +28411,23 @@
 			"members": [
 				{
 					"kind": "property",
+					"name": "storage_config",
+					"optional": true,
+					"signatureHashes": [
+						"8a5907838c2e39cc95a900c5fa0e557e1f83801f7dba186d86318a0682a51b0d"
+					]
+				}
+			],
+			"name": "RealtimeKitRecordingConfigResponse",
+			"signatureHashes": [
+				"91b7a16484c39c59cfadda3f224a18973274b9590d36a46784e9f20e5ffa4933"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
 					"name": "stream",
 					"signatureHashes": [
 						"d88978bde4f62b1ad3a32cccd759cac4391bfe7d4748efa893bcda225b388fc2"
@@ -27753,6 +28453,64 @@
 			"name": "RateLimitOutcome",
 			"signatureHashes": [
 				"d10b3cf049f1c59136eafa88c428be5a2182da55d2fa7a1c31df4eb633645618"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "summarization",
+					"optional": true,
+					"signatureHashes": [
+						"c30fb197b8a4b0c0fd3c376042f12d0ca3be2f641efab3d1b2d0bbf8ed664425"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "transcription",
+					"optional": true,
+					"signatureHashes": [
+						"b6cec12593d50961d0fc8408132ba28d1a375302a70c4403a08307b715ce5006"
+					]
+				}
+			],
+			"name": "RealtimeKitAIConfig",
+			"signatureHashes": [
+				"63a9054cd9519e9fdc6c38636be938752f8f214cc8a9e5bc5d41bba1990545f7"
+			]
+		},
+		{
+			"kind": "interface",
+			"members": [
+				{
+					"kind": "property",
+					"name": "summary_type",
+					"optional": true,
+					"signatureHashes": [
+						"c65057c04fdd1d47989a216ad9abd82c6b1b024f6cf5284844682dc375fdd842"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "text_format",
+					"optional": true,
+					"signatureHashes": [
+						"ef4fbdb0f77f2cb812904a3a1101dcecbd1edd009c93aaa1324dc9caa0e58a67"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "word_limit",
+					"optional": true,
+					"signatureHashes": [
+						"5f5f4b7ccab67510749f7b1022dcf457a36335ad91edf80d342257e63731d6e3"
+					]
+				}
+			],
+			"name": "RealtimeKitSummarizationConfig",
+			"signatureHashes": [
+				"1db89084f94bc93d0465f18f81e54498a5b6cbd400dec6aef468593901296627"
 			]
 		},
 		{
@@ -28324,6 +29082,13 @@
 		},
 		{
 			"kind": "interface",
+			"name": "SqlStorageCursor",
+			"signatureHashes": [
+				"4608026e831f34332c4cda17ba498c0cb4832b755b00d88a33d7f5c9d39666eb"
+			]
+		},
+		{
+			"kind": "interface",
 			"name": "TestController",
 			"signatureHashes": [
 				"a2ec073576727792d7a2a077382d2caae2cc3e0310cd3b305d45a8cfe550e87f"
@@ -28392,7 +29157,7 @@
 			"kind": "namespace",
 			"name": "TailStream",
 			"signatureHashes": [
-				"02774e7729d91130dbb9fb17bee16683345b6fde0da3bb504fa2280f456d9b98"
+				"da5b61c8b1af3e5b8721c24b54af9805494d5165fe46f0ab77a4e49090a18f87"
 			]
 		},
 		{
@@ -37346,6 +38111,36 @@
 					"kind": "property",
 					"name": "result",
 					"signatureHashes": [
+						"07c8c0a3980eee5171a998b4a992bf759ad236135b6971ceb1a666fec93ff5bc"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "success",
+					"signatureHashes": [
+						"be552bdee2a2aded4bcf95aab0ff9f914c249eaad3be5739b6bd4b6d5e1177a1"
+					]
+				}
+			],
+			"name": "BrowserRunSnapshotSuccessResponse",
+			"signatureHashes": [
+				"379404c94764a48425f7aac3a5faa74cf98af04f6a59a77d98e2970fd98b3e8d"
+			]
+		},
+		{
+			"kind": "type-alias",
+			"members": [
+				{
+					"kind": "property",
+					"name": "meta",
+					"signatureHashes": [
+						"76d4c066878f2dd97928fb868faf03b40f271618f158d834bc0362c08d3ec505"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "result",
+					"signatureHashes": [
 						"504268d503c2d13243c18773b6220dd25e5607273df400fb6664b33df291106e"
 					]
 				},
@@ -37510,36 +38305,6 @@
 			"name": "BrowserRunScrapeSuccessResponse",
 			"signatureHashes": [
 				"2a19014713dc05b2abfcece75db3412c582899dcc5b688df9efeb224b386ed40"
-			]
-		},
-		{
-			"kind": "type-alias",
-			"members": [
-				{
-					"kind": "property",
-					"name": "meta",
-					"signatureHashes": [
-						"76d4c066878f2dd97928fb868faf03b40f271618f158d834bc0362c08d3ec505"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "result",
-					"signatureHashes": [
-						"ec08711b9217a6c0dcfbb320214519bf9b05483c778f58e5fba3c95ea105741e"
-					]
-				},
-				{
-					"kind": "property",
-					"name": "success",
-					"signatureHashes": [
-						"be552bdee2a2aded4bcf95aab0ff9f914c249eaad3be5739b6bd4b6d5e1177a1"
-					]
-				}
-			],
-			"name": "BrowserRunSnapshotSuccessResponse",
-			"signatureHashes": [
-				"653171604041a0c70ad995fe23c738728d6da04ef738c09a807517f9ea226e26"
 			]
 		},
 		{
@@ -39439,14 +40204,14 @@
 			"kind": "type-alias",
 			"name": "BrowserRunSnapshotFormat",
 			"signatureHashes": [
-				"aa96958e9955d37d0ff4ce5204f4e5d859a02f805d32677ca5b99ae04c0fd284"
+				"240c6392009347eb0160258a735928998e7ec3a3b0e30007440bbaab69a485c7"
 			]
 		},
 		{
 			"kind": "type-alias",
 			"name": "BrowserRunSnapshotOptions",
 			"signatureHashes": [
-				"73f6f3878bdabf68e24aadc5a1251d58e2e46487fb1ad29d0ba86a7e7e52641a"
+				"99fb4d5e912989e2f89c23ea05b97e3493976a7f00b238f4b651f04fb0d6f741"
 			]
 		},
 		{
@@ -40045,6 +40810,20 @@
 		},
 		{
 			"kind": "type-alias",
+			"name": "RealtimeKitStorageConfig",
+			"signatureHashes": [
+				"e8ceb7a253e7f2c0c32b74f421f141cfd0564166cae8764c31995ac017072539"
+			]
+		},
+		{
+			"kind": "type-alias",
+			"name": "RealtimeKitStorageConfigResponse",
+			"signatureHashes": [
+				"784c15e789741d5bd453d9ad7ac38fbf104241d8ca02ea0040a5a6473a8882e5"
+			]
+		},
+		{
+			"kind": "type-alias",
 			"name": "ReasoningEffort",
 			"signatureHashes": [
 				"ee886f0243e8f9b2e8b05f7fa85debd2abb134643c05d2d817a28fa4ed778d0b"
@@ -40630,6 +41409,204 @@
 			"name": "WebSocket",
 			"signatureHashes": [
 				"f26a26dcd928c373d78ed39babb0b1cbae66450910349ac7dfba5bef5b2db1bd"
+			]
+		},
+		{
+			"kind": "var",
+			"members": [
+				{
+					"kind": "construct-signature",
+					"name": "new()",
+					"signatureHashes": [
+						"19071d0b1773ed0b720b8d1daabf72dd34c8b2e5aa037eee94711422d34f480f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "ABORT_ERR",
+					"signatureHashes": [
+						"99a33736a25ffe5df94fcea0536c59bd4dab6b0607cdebdc3e7a82462976f7af"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "DATA_CLONE_ERR",
+					"signatureHashes": [
+						"eeda122b1638c37b31899496dd6f2d66a3a5c9367d47dccd394cfe67971b489d"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "DOMSTRING_SIZE_ERR",
+					"signatureHashes": [
+						"943f9bf591f3e010c4f735142b5293c1692285326b7a0005758834b38a69ca3f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "HIERARCHY_REQUEST_ERR",
+					"signatureHashes": [
+						"3ceaf4d4d26a7b62340cd44afbbd02e32f7c931219346b7ffc891a168e5362b7"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INDEX_SIZE_ERR",
+					"signatureHashes": [
+						"fdf3148a6d69ac8a8429a8ee7f8f35a7102b72f5238193a02b94591035d8fe28"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INUSE_ATTRIBUTE_ERR",
+					"signatureHashes": [
+						"dc980a064462f2a071b10474f98e7cb0f2cd944545c74007de9cd02404fef76f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_ACCESS_ERR",
+					"signatureHashes": [
+						"dfe4724d4bc1e5a8c19fbb05dff2325133924554b2af0b92ff9362d5e92cf785"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_CHARACTER_ERR",
+					"signatureHashes": [
+						"7242364a4433fc5b3ba8df62329b332b35e4f7cbc4093a5da8bf6322eebf30d1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_MODIFICATION_ERR",
+					"signatureHashes": [
+						"9149a115dc4733a0d9299a250cd59d70a84ac751b2f4882a9f32a4f7addb20aa"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_NODE_TYPE_ERR",
+					"signatureHashes": [
+						"92b874eda9677d5bf4e9ded8b15869f29dfebacfdaf9dd71840a03820a158876"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "INVALID_STATE_ERR",
+					"signatureHashes": [
+						"3391b74c13856b7ee6f057280e2e9402c921a8a4e756e247f0b43d093bc8388f"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NAMESPACE_ERR",
+					"signatureHashes": [
+						"593e216b93c7f26aaaaaed5fcb60ad4ce7fc34b00c1ddd4c35f8f28c6baf2325"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NETWORK_ERR",
+					"signatureHashes": [
+						"e0e5cf515da921a1dabf46480b723042b1a4183361102347510bedfb00cc720a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NO_DATA_ALLOWED_ERR",
+					"signatureHashes": [
+						"a12062dbbb3e2ea6009d40510f30a6021c5e67369643524b02a2b8020a37eb4b"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NO_MODIFICATION_ALLOWED_ERR",
+					"signatureHashes": [
+						"ee4c95ad99bc959fec27af945338bb96d3f0917df859650db68d400fa9dc319a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NOT_FOUND_ERR",
+					"signatureHashes": [
+						"6bc176cb07b006c41d1ff4f0e8922439ca164ce99b60ce4e162524cb219e684b"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "NOT_SUPPORTED_ERR",
+					"signatureHashes": [
+						"5ec664b56ce6587522415ef67e9429f96ea3bf2ad2b0e31479381699360536ed"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "prototype",
+					"signatureHashes": [
+						"c640de37913352db7a7c0bfd2dededdf6ca01cb8e1d4bc3ccb6070d6b6b20d65"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "QUOTA_EXCEEDED_ERR",
+					"signatureHashes": [
+						"e54dcabc20d8e29bc2289881d14ee73be99639f6baf4d6e131f78449cc11049c"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "SECURITY_ERR",
+					"signatureHashes": [
+						"4be70193c035b309694930ec6719f7c073f57eb0c8091f25fa68bec58db6f35a"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "SYNTAX_ERR",
+					"signatureHashes": [
+						"8ee9da817cef852fabf167f44d5d04bd42438046a7b3f109acbc38f7ca4f65a3"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "TIMEOUT_ERR",
+					"signatureHashes": [
+						"49ee98d69f518af262fc1858ed74e7bd2f20717eba316c0fd61ff436c80d450e"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "TYPE_MISMATCH_ERR",
+					"signatureHashes": [
+						"cfa661dca720696fd659a1646103f9b6011e1bb3e37f212a17a727b0ccec7126"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "URL_MISMATCH_ERR",
+					"signatureHashes": [
+						"d74cef1a8d938cc8e5d8722176254100d14ad34843005dd4a260969ded61ddb1"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "VALIDATION_ERR",
+					"signatureHashes": [
+						"b9e324475ad05b2ab962fc41a0309e43bdeb3304748d9233cdb3a6a24022e6ea"
+					]
+				},
+				{
+					"kind": "property",
+					"name": "WRONG_DOCUMENT_ERR",
+					"signatureHashes": [
+						"c7f53cda47ec19686a64c95bb4f7c00ed9a502d4cfdc2554f0595b532985692f"
+					]
+				}
+			],
+			"name": "DOMException",
+			"signatureHashes": [
+				"3ccb369d806f6a1bda2aa9fd00f444daa2c2477513b01fcd7986c6264c8f4b27"
 			]
 		},
 		{

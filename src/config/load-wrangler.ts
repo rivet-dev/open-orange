@@ -307,6 +307,8 @@ export interface ResolvedWranglerConfiguration {
 	normalizedConfiguration: string;
 	preserveFileNames: boolean;
 	requestSignalPassthrough: boolean;
+	// `no_temporal`: the Worker opts out of the Temporal global.
+	noTemporal: boolean;
 	projectRoot: string;
 	queueConsumers: RuntimeQueueConsumer[];
 	// `routes` and `route`, as patterns. A custom domain is its host followed by `/*`.
@@ -1797,6 +1799,7 @@ export async function loadWranglerConfiguration(
 		normalizedConfiguration,
 		preserveFileNames: config.preserveFileNames,
 		requestSignalPassthrough: compatibilityFlags.includes("request_signal_passthrough"),
+		noTemporal: compatibilityFlags.includes("no_temporal"),
 		projectRoot,
 		queueConsumers: config.queueConsumers,
 		routes: parseRoutes(config.raw),

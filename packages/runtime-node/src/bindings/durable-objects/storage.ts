@@ -657,6 +657,18 @@ class SqlStorageCursorImplementation<
 		return first.value;
 	}
 
+	// Ends the query without reading on, so a closed cursor reads as one that ran to its end.
+	// rowsRead, rowsWritten and columnNames stay. Orange reads every row up front, so there is no
+	// open statement to release.
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/sql.c%2B%2B#L312-L317
+	close(): void {
+		this.#index = this.#rows.length;
+	}
+
+	[Symbol.dispose](): void {
+		this.close();
+	}
+
 	*raw<U extends SqlStorageValue[]>(): IterableIterator<U> {
 		for (;;) {
 			const row = this.#takeRaw();

@@ -8,7 +8,14 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { currentExecutionContext, type ExecutionContext } from "../../context.js";
 
-type SpanAttributeValue = boolean | number | string;
+// OpenTelemetry's attribute values: a primitive, or an array of one primitive type.
+type SpanAttributeValue =
+	| boolean
+	| number
+	| string
+	| (boolean | null | undefined)[]
+	| (number | null | undefined)[]
+	| (string | null | undefined)[];
 
 export interface TracingSpanContext {
 	traceId: string;

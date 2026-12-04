@@ -30,6 +30,7 @@ const describedBindingTypes: Readonly<Record<string, UnsupportedBindingDescripti
 	media: { label: "Media Transformations" },
 	mtls_certificate: { label: "mTLS certificate" },
 	pipeline: { label: "Pipelines" },
+	realtimekit: { label: "RealtimeKit" },
 	send_email: {
 		alternative:
 			"Set ORANGE_EMAIL_SMTP_URL to your SMTP server, such as smtp://user:password@smtp.example.com:587, or send email through your provider's HTTP API with fetch().",

@@ -700,6 +700,15 @@ function requestInput<CfHostMetadata, Cf>(
 	return requestFor(input);
 }
 
+// Workerd deep-clones a cf object the JSON way, so toJSON() runs and values
+// that JSON cannot hold are dropped.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/jsg/util.c%2B%2B#L1082-L1086
+function cloneCf(cf: unknown): unknown {
+	if (cf === undefined) return undefined;
+	const serialized: unknown = JSON.stringify(cf);
+	return typeof serialized === "string" ? JSON.parse(serialized) : undefined;
+}
+
 // Workerd rejects cf.cacheControl combined with cf.cacheTtl or the cache option.
 // https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/http.c%2B%2B#L736-L762
 function validateCacheControl(cf: unknown, cache: string | undefined): void {
@@ -748,13 +757,13 @@ export class Request<CfHostMetadata = unknown, Cf = unknown> implements Body {
 					: undefined;
 		if (bodyLength !== undefined) requestBodyLengths.set(this, bodyLength);
 		if (input instanceof Request && init?.signal === undefined) copyDisconnectSignal(input, this);
-		// Workerd deep-clones init.cf and otherwise keeps the input request's cf.
-		// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/http.c%2B%2B#L469-L474
+		// Workerd deep-clones init.cf, else the input request's cf.
+		// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/http.c%2B%2B#L465-L470
 		const cf: unknown =
 			init?.cf !== undefined
-				? structuredClone(init.cf)
+				? cloneCf(init.cf)
 				: input instanceof Request
-					? input.cf
+					? cloneCf(input.cf)
 					: undefined;
 		validateCacheControl(cf, init?.cache);
 		// SAFETY: Cf is a caller-declared type parameter for the cf object, and workerd
@@ -1021,8 +1030,21 @@ function redirectStatus(
 	throw new RangeError(`Invalid redirect status: ${status}`);
 }
 
+// Gives a Response its cf the way the class field does: an own, writable,
+// enumerable, configurable data property.
+function setResponseCf(response: Response, cf: unknown): void {
+	Object.defineProperty(response, "cf", {
+		configurable: true,
+		enumerable: true,
+		value: cf,
+		writable: true,
+	});
+}
+
 export class Response implements Body {
-	readonly cf: undefined;
+	// Workerd deep-clones init.cf, or the cf of a Response passed as the init.
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/http.c%2B%2B#L1080-L1102
+	readonly cf: unknown;
 	readonly webSocket: WebSocket | null;
 
 	constructor(body?: BodyInit | null, init?: ResponseInit) {
@@ -1055,7 +1077,7 @@ export class Response implements Body {
 			this.webSocket = null;
 		}
 		if (manualBodyEncoding) manualBodyEncodings.add(this);
-		this.cf = undefined;
+		this.cf = cloneCf(init?.cf);
 	}
 
 	static error(): Response {
@@ -1079,6 +1101,7 @@ export class Response implements Body {
 		const response = responseFromUndici(
 			UndiciResponse.json(value, responseInit(init)),
 		);
+		setResponseCf(response, cloneCf(maybeInit?.cf));
 		if (manualBodyEncoding) manualBodyEncodings.add(response);
 		return response;
 	}
@@ -1091,6 +1114,7 @@ export class Response implements Body {
 		const clone = responseFromUndici(responseFor(this).clone());
 		// Undici tees the body with Node.js's internal tee, which skips tee().
 		markTeed(body);
+		setResponseCf(clone, cloneCf(this.cf));
 		const urls = responseUrlLists.get(this);
 		if (urls !== undefined) responseUrlLists.set(clone, urls);
 		return clone;

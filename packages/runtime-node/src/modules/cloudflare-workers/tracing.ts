@@ -7,6 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { currentExecutionContext, type ExecutionContext } from "../../context.js";
+import { markAsRuntimeClass } from "../../globals/runtime-class.js";
 
 // OpenTelemetry's attribute values: a primitive, or an array of one primitive type.
 type SpanAttributeValue =
@@ -173,5 +174,8 @@ export class Tracing {
 		return activeSpan.run(span, () => Reflect.apply(callback, globalThis, args));
 	}
 }
+
+// ctx.tracing is a JSG resource type in workerd, tagged with its class name.
+markAsRuntimeClass(Tracing.prototype, "Tracing");
 
 export const tracing = new Tracing();

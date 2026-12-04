@@ -476,10 +476,14 @@ function installHiddenEventTargetState(prototype: object): void {
 	}
 }
 
-// A listener that returns true cancels the event, as in workerd.
-function preventDefaultOnTrue(event: Event, result: unknown): unknown {
+// A listener that returns true cancels the event, and workerd ignores any other
+// value it returns. Node.js instead catches a returned promise and rethrows its
+// rejection as an uncaught exception, so the wrapper returns nothing: a
+// rejection from an async listener stays unhandled, as on workerd.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/basics.c%2B%2B#L529-L540
+function preventDefaultOnTrue(event: Event, result: unknown): undefined {
 	if (result === true) event.preventDefault();
-	return result;
+	return undefined;
 }
 
 interface AbortAlgorithm {

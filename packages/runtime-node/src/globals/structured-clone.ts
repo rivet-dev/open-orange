@@ -6,8 +6,10 @@ import {
 	isSharedArrayBuffer,
 } from "node:util/types";
 
+import { CompressionStream, DecompressionStream } from "./compression-stream.js";
 import { DigestStream } from "./digest-stream.js";
 import { DOMException } from "./dom-exception.js";
+import { TextDecoderStream, TextEncoderStream } from "./encoding-stream.js";
 import { TextDecoder, TextEncoder } from "./encoding.js";
 import { Headers, Request, Response } from "./http.js";
 import { structuredClone as nodeStructuredClone } from "./native.js";
@@ -31,7 +33,11 @@ const illegalInvocation =
 // Platform objects that workerd's serializer rejects. File is checked before
 // Node's structured clone, which would otherwise accept it.
 const nonSerializableTypes: readonly [Function, string][] = [
+	[CompressionStream, "CompressionStream"],
+	[DecompressionStream, "DecompressionStream"],
 	[DigestStream, "DigestStream"],
+	[TextDecoderStream, "TextDecoderStream"],
+	[TextEncoderStream, "TextEncoderStream"],
 	[nodeWebGlobals.File, "File"],
 	[Response, "Response"],
 	[TextDecoder, "TextDecoder"],
@@ -113,8 +119,6 @@ function transferredBuffer(item: unknown): ArrayBuffer {
 // https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/tests/global-scope-test.js#L214-L352
 function cloneValue(value: unknown, transfer: ArrayBuffer[] | undefined): unknown {
 	if (value instanceof Headers) return new Headers(value);
-	const streamError = streamCloneError(value, transfer);
-	if (streamError !== undefined) throw streamError;
 	// workerd serializes a Request as its URL plus an init dict. A body is a
 	// stream, which only RPC can transfer.
 	// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/http.c%2B%2B#L770-L842
@@ -137,6 +141,10 @@ function cloneValue(value: unknown, transfer: ArrayBuffer[] | undefined): unknow
 			}
 		}
 	}
+	// After the platform types: CompressionStream and the encoding streams are TransformStreams, and
+	// their errors name their own class.
+	const streamError = streamCloneError(value, transfer);
+	if (streamError !== undefined) throw streamError;
 	if (value instanceof DOMException) return cloneDOMException(value, transfer);
 	if (transfer === undefined) {
 		return isNativeError(value) ? cloneError(value) : nodeStructuredClone(value);

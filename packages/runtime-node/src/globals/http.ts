@@ -329,7 +329,8 @@ function toUndiciBody(value: BodyInit | null | undefined): UndiciBodyInit {
 		return value;
 	}
 	if (value instanceof URLSearchParams) {
-		return new NodeURLSearchParams(value.toString());
+		// The body is the list's serialization, not a subclass's toString().
+		return new NodeURLSearchParams(URLSearchParams.prototype.toString.call(value));
 	}
 	if (value instanceof NodeBlob) {
 		return value;

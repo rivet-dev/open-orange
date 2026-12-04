@@ -91,7 +91,7 @@ $ curl -d hello localhost:8787
 | `atob`, `btoa`, `ByteLengthQueuingStrategy`, `CountQueuingStrategy`, `CustomEvent`, `queueMicrotask`, `TextDecoder`, `TextEncoder`, and `WebSocketRequestResponsePair` | Supported | |
 | The other 68 globals, such as `fetch`, `Headers`, `Request`, `Response`, `URL`, `URLSearchParams`, `Blob`, `FormData`, `DOMException`, `Event`, the streams, `crypto`, `console`, `performance`, `structuredClone`, `WebAssembly`, `WebSocket`, `WebSocketPair`, `caches`, `HTMLRewriter`, `scheduler`, and the four timer functions | Partial | Each family has its own section below. |
 | `Body`, `ExtendableEvent`, `FetchEvent`, `origin`, `ScheduledEvent`, and `TailEvent` | Not supported | See [The global manifest](#the-global-manifest). |
-| `URL.createObjectURL()` | Not supported | See [Deviations](#deviations). |
+| `URL.createObjectURL()` and `URL.revokeObjectURL()` | Not supported | Each throws `URL.createObjectURL() is not implemented` (or `revokeObjectURL`), as on workerd. |
 | `compatibility_date` and `compatibility_flags` | Partial | One fixed profile. See [Compatibility date and flags](#compatibility-date-and-flags). |
 | `node:fs` `/bundle` | Partial | Lists Wasm, Data, and Text modules under Wrangler's names. See [Uploaded modules in /bundle](#uploaded-modules-in-bundle). |
 
@@ -308,10 +308,16 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   attempts keep running, and the first to connect wins. Workerd tries one
   address at a time, and moves on only when a connect fails
   ([kj](https://github.com/capnproto/capnproto/blob/be8fbe7bc7ad6c5cc8106385a1919df7222b1e5e/c%2B%2B/src/kj/async-io-unix.c%2B%2B#L1636-L1671)).
-- `URL.createObjectURL()` throws `URL.createObjectURL is not implemented yet.`
 - `MessagePort.postMessage()` accepts a message that holds a
   `SharedArrayBuffer`, and the receiving port gets the same shared memory.
   Workerd throws `TypeError: SharedArrayBuffer is unsupported with MessagePort`.
+- `node:url` exports Node.js's `URL` and `URLSearchParams` classes, not the
+  globals. Its `URL` still accepts a global `URL` in `instanceof` and
+  `url.format()`.
+- `structuredClone()` and `postMessage()` refuse a `URL` or `URLPattern` with
+  Node.js's `DataCloneError` message, not workerd's `Could not serialize
+  object of type "URL"`. They copy a `URLSearchParams` or its iterators as an
+  empty object, which workerd refuses.
 - These are not implemented: Cloudflare-specific outbound request metadata,
   some Cloudflare crypto algorithms, exact stream queuing semantics, exact
   timer delays, scheduling and resource-limit behavior, performance-entry

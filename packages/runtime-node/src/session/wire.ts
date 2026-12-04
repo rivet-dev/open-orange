@@ -11,6 +11,7 @@ import type { Socket, SocketAddress, SocketOptions } from "../modules/cloudflare
 // Calls between the Workers of an `orange dev` session go over loopback HTTP
 // to the callee runtime's session server.
 export const sessionRoutes = {
+	capabilities: "/capabilities",
 	connect: "/connect",
 	fetch: "/fetch",
 	rpc: "/rpc",

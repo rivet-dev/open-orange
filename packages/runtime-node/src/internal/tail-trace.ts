@@ -20,6 +20,7 @@ export type TraceEventRecord =
 			};
 			readonly response?: { readonly status: number };
 	  }
+	| { readonly type: "jsrpc"; readonly rpcMethod: string }
 	| { readonly type: "queue"; readonly batchSize: number; readonly queue: string }
 	| { readonly type: "scheduled"; readonly cron: string; readonly scheduledTime: number };
 

@@ -188,13 +188,7 @@ function gatedStart(
 	// the underlying object alive.
 	let start = startAlgorithm;
 	let target = startTarget;
-	let settled = true;
-	let failure: { readonly reason: unknown } | undefined;
-	const waiters: (() => void)[] = [];
-	const settle = (): void => {
-		settled = true;
-		for (const waiter of waiters.splice(0)) waiter();
-	};
+	const state: StartState = { settled: true, failure: undefined, waiters: [] };
 	return {
 		start(controller: unknown): unknown {
 			onController(controller);
@@ -211,31 +205,69 @@ function gatedStart(
 			}
 			const then = thenMethod(result);
 			if (then === undefined) return result;
-			settled = false;
+			state.settled = false;
 			Reflect.apply(then, result, [
-				settle,
+				() => settleStart(state),
 				(reason: unknown) => {
-					failure = { reason };
+					state.failure = { reason };
 					onStartFailure(controller, reason);
-					settle();
+					settleStart(state);
 				},
 			]);
 			return undefined;
 		},
 		gate(algorithm, onFailure) {
 			if (algorithm === undefined) return undefined;
-			const run = (args: unknown[]): unknown =>
-				failure === undefined || onFailure === undefined
-					? Reflect.apply(algorithm, undefined, args)
-					: onFailure(failure.reason);
 			return (...args: unknown[]): unknown => {
-				if (settled) return run(args);
+				if (state.settled) return runGated(state, algorithm, onFailure, args);
 				return new Promise((resolve) => {
-					waiters.push(() => resolve(run(args)));
+					state.waiters.push(() => resolve(runGated(state, algorithm, onFailure, args)));
 				});
 			};
 		},
 	};
+}
+
+// The start gate's helpers live at module level: tsx's keepNames defines a
+// name on every named closure it creates, with a descriptor literal that a
+// Worker's additions to Object.prototype can break.
+interface StartState {
+	settled: boolean;
+	failure: { readonly reason: unknown } | undefined;
+	readonly waiters: (() => void)[];
+}
+
+function settleStart(state: StartState): void {
+	state.settled = true;
+	for (const waiter of state.waiters.splice(0)) waiter();
+}
+
+function runGated(
+	state: StartState,
+	algorithm: Function,
+	onFailure: ((reason: unknown) => unknown) | undefined,
+	args: unknown[],
+): unknown {
+	return state.failure === undefined || onFailure === undefined
+		? Reflect.apply(algorithm, undefined, args)
+		: onFailure(state.failure.reason);
+}
+
+function rejectWith(reason: unknown): Promise<never> {
+	return Promise.reject(reason);
+}
+
+/**
+ * Marks a WritableStream's controller started at once, and returns what its
+ * start algorithm must return so that Node.js never starts it a second time.
+ * stream-compat installs it where Node.js's controller state is reachable.
+ */
+type StartNow = (controller: unknown) => { readonly result: unknown } | undefined;
+
+let startWritableNow: StartNow | undefined;
+
+export function setWritableStartNow(startNow: StartNow): void {
+	startWritableNow = startNow;
 }
 
 export interface ConvertedArguments {
@@ -329,8 +361,15 @@ export function convertWritableArguments(sinkArgument: unknown, strategyArgument
 
 	const converted: Record<string, unknown> = Object.create(null);
 	const startGate = gatedStart(start, sink, () => {}, controllerError);
-	const rejectWith = (reason: unknown): Promise<never> => Promise.reject(reason);
-	converted.start = startGate.start;
+	// A sink without start() is started when the constructor returns, so
+	// write() and close() reach it in the same turn. Node.js starts it a
+	// microtask later, as workerd does a sink with start().
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L707-L709
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/writable/AGENTS.md?plain=1#L21-L29
+	converted.start =
+		start === undefined
+			? (controller: unknown): unknown => startWritableNow?.(controller)?.result
+			: startGate.start;
 	converted.write = startGate.gate(bound(write, sink), rejectWith);
 	converted.abort = startGate.gate(bound(abort, sink));
 	converted.close = startGate.gate(bound(close, sink), rejectWith);

@@ -326,8 +326,9 @@ async function writeModules(
 }
 
 /**
- * Writes the main service as an Orange project, and each other Worker that a service binding names
- * as a Worker of the same `orange dev` session. Returns the wrangler config paths, the main one first.
+ * Writes the main service as an Orange project, and each other Worker that a binding names as a
+ * Worker of the same `orange dev` session. Each Worker gets its own bindings, so a binding a
+ * neighbour declares reaches it too. Returns the wrangler config paths, the main one first.
  */
 async function writeProject(
 	projectDirectory: string,
@@ -342,15 +343,78 @@ async function writeProject(
 		join(projectDirectory, "src", "__shim.js"),
 		shimSource(mainFile, options.bindings.has("entrypoints")),
 	);
-
-	const doClasses = (worker.durableObjectNamespaces ?? []).flatMap(
-		(namespace) => (namespace.className ? [namespace.className] : []),
-	);
 	const workerName = options.file.id
 		.replace(/[^a-z0-9-]/gi, "-")
 		.toLowerCase()
 		.slice(0, 60);
-	// A binding to an external `loopback:` service resolves through its socket to this worker's entrypoint.
+	const neighbours = new Map<string, WorkerdService>();
+	const nameOf = (serviceName: string): string | undefined => {
+		if (serviceName === service.name) return workerName;
+		const neighbour = config.services?.find((candidate) => candidate.name === serviceName);
+		if (neighbour?.worker?.modules?.length === undefined || neighbour.worker.modules.length === 0) {
+			return undefined;
+		}
+		neighbours.set(serviceName, neighbour);
+		return neighbourWorkerName(workerName, serviceName);
+	};
+
+	const wranglerPath = join(projectDirectory, "wrangler.jsonc");
+	await writeFile(
+		wranglerPath,
+		JSON.stringify(
+			{
+				name: workerName,
+				...wranglerBindings(config, service, options, nameOf, result.dropped, ""),
+				main: "src/__shim.js",
+				compatibility_date: options.compatibilityDate,
+				compatibility_flags: flagsOrangeApplies(service),
+			},
+			null,
+			1,
+		),
+	);
+	const configs = [wranglerPath];
+	// A neighbour's bindings can name further neighbours, so the map grows while this runs.
+	for (const [name, neighbour] of neighbours) {
+		const directory = join(projectDirectory, "workers", name.replace(/[^a-z0-9-]/gi, "-"));
+		const main = await writeModules(directory, neighbour.worker?.modules ?? [], result.dropped);
+		const path = join(directory, "wrangler.jsonc");
+		await writeFile(
+			path,
+			JSON.stringify(
+				{
+					name: neighbourWorkerName(workerName, name),
+					...wranglerBindings(config, neighbour, options, nameOf, result.dropped, ` of ${name}`),
+					main: `src/${main}`,
+					compatibility_date: options.compatibilityDate,
+					compatibility_flags: flagsOrangeApplies(neighbour),
+				},
+				null,
+				1,
+			),
+		);
+		configs.push(path);
+	}
+	return configs;
+}
+
+/**
+ * Translates one workerd service's bindings, Durable Object classes, and tails into wrangler fields.
+ * `nameOf` maps a workerd service name to its Orange Worker name and registers it as a neighbour.
+ */
+function wranglerBindings(
+	config: WorkerdConfig,
+	service: WorkerdService,
+	options: RunUpstreamFileOptions,
+	nameOf: (serviceName: string) => string | undefined,
+	dropped: string[],
+	dropSuffix: string,
+): Record<string, unknown> {
+	const worker = service.worker ?? {};
+	const doClasses = (worker.durableObjectNamespaces ?? []).flatMap(
+		(namespace) => (namespace.className ? [namespace.className] : []),
+	);
+	// A binding to an external `loopback:` service resolves through its socket to the Worker's entrypoint.
 	const selfService = (designator: { name: string; entrypoint?: string }) => {
 		if (!options.bindings.has("entrypoints")) return designator;
 		const address = config.services?.find(
@@ -361,14 +425,13 @@ async function writeProject(
 			: undefined;
 		return socket?.service ?? designator;
 	};
-	const doBindings: Array<{ name: string; class_name: string }> = [];
+	const doBindings: Array<{ name: string; class_name: string; script_name?: string }> = [];
 	const services: Array<{
 		binding: string;
 		service: string;
 		entrypoint?: string;
 	}> = [];
 	const unsafeBindings: Array<{ name: string; type: string }> = [];
-	const neighbours = new Map<string, WorkerdService>();
 	const workerLoaders: Array<{ binding: string }> = [];
 	const kvNamespaces: Array<{ binding: string; id: string }> = [];
 	const r2Buckets: Array<{ binding: string; bucket_name: string }> = [];
@@ -382,13 +445,32 @@ async function writeProject(
 		const target = isRecord(binding.service)
 			? selfService(binding.service as { name: string; entrypoint?: string })
 			: undefined;
+		const namespaceOwner =
+			kind === "durableObjectNamespace" &&
+			namespace?.className &&
+			namespace.serviceName !== undefined &&
+			namespace.serviceName !== service.name &&
+			options.bindings.has("service")
+				? nameOf(namespace.serviceName)
+				: undefined;
+		const targetWorker =
+			kind === "service" && options.bindings.has("service") && target !== undefined
+				? nameOf(target.name)
+				: undefined;
 		if (
 			kind === "durableObjectNamespace" &&
 			namespace?.className &&
-			!namespace.serviceName &&
+			(namespace.serviceName === undefined || namespace.serviceName === service.name) &&
 			doClasses.includes(namespace.className)
 		) {
 			doBindings.push({ name: binding.name, class_name: namespace.className });
+		} else if (namespace?.className && namespaceOwner !== undefined) {
+			// The class runs in the Worker that declares it, as with wrangler's `script_name`.
+			doBindings.push({
+				name: binding.name,
+				class_name: namespace.className,
+				script_name: namespaceOwner,
+			});
 		} else if (kind === "text" && options.bindings.has("vars")) {
 			vars[binding.name] = binding.text;
 		} else if (kind === "json" && options.bindings.has("vars")) {
@@ -405,47 +487,31 @@ async function writeProject(
 			workerLoaders.push({ binding: binding.name });
 		} else if (kind === "unsafeEval" && options.bindings.has("unsafeEval")) {
 			unsafeBindings.push({ name: binding.name, type: "unsafe_eval" });
-		} else if (
-			kind === "service" &&
-			options.bindings.has("service") &&
-			target?.name === service.name
-		) {
+		} else if (target !== undefined && targetWorker !== undefined) {
 			services.push({
 				binding: binding.name,
-				service: workerName,
-				...(target.entrypoint ? { entrypoint: target.entrypoint } : {}),
-			});
-		} else if (
-			kind === "service" &&
-			options.bindings.has("service") &&
-			target !== undefined &&
-			config.services?.find((candidate) => candidate.name === target.name)?.worker?.modules?.length
-		) {
-			neighbours.set(
-				target.name,
-				config.services.find((candidate) => candidate.name === target.name)!,
-			);
-			services.push({
-				binding: binding.name,
-				service: neighbourWorkerName(workerName, target.name),
+				service: targetWorker,
 				...(target.entrypoint ? { entrypoint: target.entrypoint } : {}),
 			});
 		} else {
-			result.dropped.push(`binding ${binding.name} (${kind})`);
+			dropped.push(`binding ${binding.name} (${kind})${dropSuffix}`);
 		}
 	}
-	// A worker that tails itself gets its own tail_consumers entry. Other tail targets are dropped.
+	// A tail to a Worker of this file becomes a tail_consumers entry. A tail to an entrypoint is dropped.
 	const tailConsumers: Array<{ service: string }> = [];
 	for (const tail of worker.tails ?? []) {
 		const target = typeof tail === "string" ? { name: tail } : tail;
-		if (options.bindings.has("service") && target.name === service.name && target.entrypoint === undefined) {
-			tailConsumers.push({ service: workerName });
+		const tailWorker =
+			options.bindings.has("service") && target.entrypoint === undefined
+				? nameOf(target.name)
+				: undefined;
+		if (tailWorker !== undefined) {
+			tailConsumers.push({ service: tailWorker });
 		} else {
-			result.dropped.push(`tail ${target.name}`);
+			dropped.push(`tail ${target.name}${dropSuffix}`);
 		}
 	}
-	const wrangler = {
-		name: workerName,
+	return {
 		...(services.length > 0 ? { services } : {}),
 		...(tailConsumers.length > 0 ? { tail_consumers: tailConsumers } : {}),
 		...(unsafeBindings.length > 0
@@ -457,43 +523,13 @@ async function writeProject(
 		...(queueProducers.length > 0 ? { queues: { producers: queueProducers } } : {}),
 		...(analyticsDatasets.length > 0 ? { analytics_engine_datasets: analyticsDatasets } : {}),
 		...(Object.keys(vars).length > 0 ? { vars } : {}),
-		main: "src/__shim.js",
-		compatibility_date: options.compatibilityDate,
-		compatibility_flags: flagsOrangeApplies(service),
+		...(doClasses.length > 0 || doBindings.length > 0
+			? { durable_objects: { bindings: doBindings } }
+			: {}),
 		...(doClasses.length > 0
-			? {
-					durable_objects: { bindings: doBindings },
-					migrations: [{ tag: "v1", new_sqlite_classes: doClasses }],
-				}
+			? { migrations: [{ tag: "v1", new_sqlite_classes: doClasses }] }
 			: {}),
 	};
-	const wranglerPath = join(projectDirectory, "wrangler.jsonc");
-	await writeFile(wranglerPath, JSON.stringify(wrangler, null, 1));
-	const configs = [wranglerPath];
-	for (const [name, neighbour] of neighbours) {
-		const directory = join(projectDirectory, "workers", name.replace(/[^a-z0-9-]/gi, "-"));
-		const neighbourWorker = neighbour.worker ?? {};
-		const main = await writeModules(directory, neighbourWorker.modules ?? [], result.dropped);
-		const path = join(directory, "wrangler.jsonc");
-		await writeFile(
-			path,
-			JSON.stringify(
-				{
-					name: neighbourWorkerName(workerName, name),
-					main: `src/${main}`,
-					compatibility_date: options.compatibilityDate,
-					compatibility_flags: flagsOrangeApplies(neighbour),
-				},
-				null,
-				1,
-			),
-		);
-		for (const binding of neighbourWorker.bindings ?? []) {
-			result.dropped.push(`binding ${binding.name} of ${name}`);
-		}
-		configs.push(path);
-	}
-	return configs;
 }
 
 // Orange warns on a flag it ignores, so only a flag it applies goes through. Keep this in step with

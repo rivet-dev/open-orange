@@ -1,6 +1,7 @@
 import { globalManifest } from "./manifest.js";
 import { installAbortReasonDefaults } from "./abort.js";
 import { installBufferPatches } from "./buffer.js";
+import { installStreamWebCodecAliases } from "./codec-stream-globals.js";
 import { globalImplementations } from "./implementations.js";
 import { installGlobalScopeEvents } from "./global-scope.js";
 import { installReadAtLeast } from "./identity-transform-stream.js";
@@ -44,6 +45,7 @@ export function installCloudflareGlobals(target: object = globalThis): void {
 		installFileInspect();
 		installBufferPatches();
 		installStructuredClonePlacement(target);
+		installStreamWebCodecAliases();
 	}
 }
 

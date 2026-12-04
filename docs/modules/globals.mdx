@@ -224,6 +224,11 @@ $ HTTPS_PROXY=http://proxy.internal:3128 NO_PROXY=api.internal orange serve
 - A byte `ReadableStream` that does not set `autoAllocateChunkSize` gets
   workerd's default of 4096 bytes, so a default read still exposes
   `controller.byobRequest`.
+- `CompressionStream`, `DecompressionStream`, `TextEncoderStream`, and
+  `TextDecoderStream` are `TransformStream` subclasses, as in workerd. A
+  compression write runs the codec at once and settles without a reader, and
+  its readable supports BYOB reads. `DecompressionStream` rejects bytes after
+  the end of the compressed data and a `close()` before it.
 
 #### WebSockets
 
@@ -325,6 +330,8 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   `FixedLengthStream` objects deliver the data and propagate errors in both
   directions. Workerd rejects them with `Inter-TransformStream
   ReadableStream.pipeTo() is not implemented.`
+- `HTMLRewriter` accepts selectors of any nesting depth. Workerd rejects a
+  selector nested more than 256 levels deep.
 - These are not implemented: Cloudflare-specific outbound request metadata,
   some Cloudflare crypto algorithms, exact stream queuing semantics, exact
   timer delays, scheduling and resource-limit behavior, performance-entry

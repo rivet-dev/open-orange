@@ -309,6 +309,9 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   address at a time, and moves on only when a connect fails
   ([kj](https://github.com/capnproto/capnproto/blob/be8fbe7bc7ad6c5cc8106385a1919df7222b1e5e/c%2B%2B/src/kj/async-io-unix.c%2B%2B#L1636-L1671)).
 - `URL.createObjectURL()` throws `URL.createObjectURL is not implemented yet.`
+- `MessagePort.postMessage()` accepts a message that holds a
+  `SharedArrayBuffer`, and the receiving port gets the same shared memory.
+  Workerd throws `TypeError: SharedArrayBuffer is unsupported with MessagePort`.
 - These are not implemented: Cloudflare-specific outbound request metadata,
   some Cloudflare crypto algorithms, exact stream queuing semantics, exact
   timer delays, scheduling and resource-limit behavior, performance-entry

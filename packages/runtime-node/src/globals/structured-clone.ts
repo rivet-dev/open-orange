@@ -12,6 +12,7 @@ import { TextDecoder, TextEncoder } from "./encoding.js";
 import { Headers, Request, Response } from "./http.js";
 import { structuredClone as nodeStructuredClone } from "./native.js";
 import { nodeWebGlobals } from "./node-web.js";
+import { streamCloneError } from "./stream-clone.js";
 
 export interface StructuredCloneOptions {
 	transfer?: unknown;
@@ -112,6 +113,8 @@ function transferredBuffer(item: unknown): ArrayBuffer {
 // https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/tests/global-scope-test.js#L214-L352
 function cloneValue(value: unknown, transfer: ArrayBuffer[] | undefined): unknown {
 	if (value instanceof Headers) return new Headers(value);
+	const streamError = streamCloneError(value, transfer);
+	if (streamError !== undefined) throw streamError;
 	// workerd serializes a Request as its URL plus an init dict. A body is a
 	// stream, which only RPC can transfer.
 	// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/http.c%2B%2B#L770-L842

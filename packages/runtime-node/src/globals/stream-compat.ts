@@ -4,6 +4,11 @@
 // Node.js build has no such slot, as in the agentOS VM, the patches that need
 // it are skipped.
 
+import { isArrayBuffer, isSharedArrayBuffer, slotByteLength, slotBytes } from "./buffer-slots.js";
+import { toInt } from "./stream-arguments.js";
+import { installStreamIterator } from "./stream-iterator.js";
+import { expectedLengthOf, recordExpectedLength } from "./web-compat.js";
+
 type State = Record<PropertyKey, unknown>;
 
 function isObject(value: unknown): value is object {
@@ -200,19 +205,36 @@ const writerReleasedMessage = "This WritableStream writer has been released.";
 // Workerd rejects the reads that a released reader still has pending with its
 // own message. Node.js rejects them too, so only the reason changes.
 // https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/streams/standard.c%2B%2B#L290-L320
+// Releasing a reader of a readable stream rejects its closed promise with
+// workerd's message. Released from a closed or errored stream, the reader
+// keeps the same closed promise, already settled, where Node.js replaces it.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L325-L355
 function installReaderRelease(prototype: object, requestsKey: string): void {
 	patchMethod(prototype, "releaseLock", (native) =>
 		function releaseLock(this: unknown): unknown {
 			const readerState = stateOf(this);
-			if (readerState !== undefined) {
-				for (const request of queueItems(readerState[requestsKey])) {
-					const requestState = stateOf(request);
-					const reject = requestState?.reject;
-					if (requestState === undefined || typeof reject !== "function") continue;
-					requestState.reject = () => reject(new TypeError(readerReleasedMessage));
-				}
+			if (readerState === undefined || readerState.stream === undefined) {
+				return Reflect.apply(native, this, []);
 			}
-			return Reflect.apply(native, this, []);
+			for (const request of queueItems(readerState[requestsKey])) {
+				const requestState = stateOf(request);
+				const reject = requestState?.reject;
+				if (requestState === undefined || typeof reject !== "function") continue;
+				requestState.reject = () => reject(new TypeError(readerReleasedMessage));
+			}
+			// Reading `closed` materializes the promise Node.js caches lazily.
+			void Reflect.get(Object(this), "closed");
+			const closeCache = readerState.close;
+			const readable = stateOf(readerState.stream)?.state === "readable";
+			const reject: unknown = isObject(closeCache) ? Reflect.get(closeCache, "reject") : undefined;
+			if (readable && isObject(closeCache) && typeof reject === "function") {
+				Reflect.set(closeCache, "reject", () =>
+					Reflect.apply(reject, undefined, [new TypeError(readerReleasedMessage)]),
+				);
+			}
+			const result: unknown = Reflect.apply(native, this, []);
+			if (!readable && closeCache !== undefined) readerState.close = closeCache;
+			return result;
 		},
 	);
 }
@@ -243,7 +265,8 @@ const ignore = (): void => {};
 function installWriterRelease(): void {
 	patchMethod(writerPrototype, "releaseLock", (native) =>
 		function releaseLock(this: unknown): unknown {
-			const stream = stateOf(this)?.stream;
+			const writerState = stateOf(this);
+			const stream = writerState?.stream;
 			const streamState = stateOf(stream);
 			if (streamState !== undefined) {
 				for (const request of queueItems(streamState.writeRequests)) {
@@ -253,25 +276,112 @@ function installWriterRelease(): void {
 					request.reject = ignore;
 				}
 			}
-			return Reflect.apply(native, this, []);
+			if (writerState === undefined || stream === undefined) return Reflect.apply(native, this, []);
+			// Reading the promises materializes the ones Node.js caches lazily.
+			void Reflect.get(Object(this), "closed");
+			void Reflect.get(Object(this), "ready");
+			for (const key of ["close", "ready"]) {
+				const cache = writerState[key];
+				const reject: unknown = isObject(cache) ? Reflect.get(cache, "reject") : undefined;
+				if (isObject(cache) && typeof reject === "function") {
+					Reflect.set(cache, "reject", () =>
+						Reflect.apply(reject, undefined, [new TypeError(writerReleasedMessage)]),
+					);
+				}
+			}
+			const result: unknown = Reflect.apply(native, this, []);
+			// A settled promise that Node.js drops is replaced by one rejected with
+			// workerd's message.
+			for (const key of ["close", "ready"]) {
+				if (writerState[key] !== undefined) continue;
+				const promise = Promise.reject(new TypeError(writerReleasedMessage));
+				promise.catch(() => {});
+				writerState[key] = { promise, resolve: ignore, reject: ignore };
+			}
+			return result;
 		},
 	);
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/internal.c%2B%2B#L1314-L1323
+	patchMethod(writableStreamPrototype, "abort", (native) =>
+		function abort(this: unknown, ...args: unknown[]): unknown {
+			if (isObject(this) && stateOf(this)?.writer === undefined) internalWritables.get(this)?.aborting();
+			return Reflect.apply(native, this, args);
+		},
+	);
+	// A released writer's members fail with workerd's message.
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/writable.c%2B%2B#L32-L98
+	for (const name of ["abort", "close"]) {
+		patchMethod(writerPrototype, name, (native) =>
+			function released(this: unknown, ...args: unknown[]): unknown {
+				const writerState = stateOf(this);
+				if (writerState !== undefined && writerState.stream === undefined) {
+					return Promise.reject(new TypeError(writerReleasedMessage));
+				}
+				const stream = writerState?.stream;
+				if (name === "abort" && isObject(stream)) internalWritables.get(stream)?.aborting();
+				return Reflect.apply(native, this, args);
+			},
+		);
+	}
+	const desiredSize = Object.getOwnPropertyDescriptor(writerPrototype, "desiredSize");
+	const desiredSizeGetter = desiredSize?.get;
+	if (desiredSize !== undefined && desiredSizeGetter !== undefined) {
+		Object.defineProperty(writerPrototype, "desiredSize", {
+			...desiredSize,
+			get(this: unknown): unknown {
+				const writerState = stateOf(this);
+				if (writerState !== undefined && writerState.stream === undefined) {
+					throw new TypeError(writerReleasedMessage);
+				}
+				return Reflect.apply(desiredSizeGetter, this, []);
+			},
+		});
+	}
 	// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/streams/writable.c%2B%2B#L136-L148
 	patchMethod(writerPrototype, "write", (native) =>
 		function write(this: unknown, ...args: unknown[]): unknown {
 			const writerState = stateOf(this);
 			if (writerState !== undefined) {
-				const streamState = stateOf(writerState.stream);
-				if (writerState.stream === undefined) {
+				const stream = writerState.stream;
+				const streamState = stateOf(stream);
+				if (stream === undefined) {
 					return Promise.reject(new TypeError(writerReleasedMessage));
 				}
-				if (streamState?.state === "closed") {
+				const hooks = isObject(stream) ? internalWritables.get(stream) : undefined;
+				if (
+					streamState?.state === "closed" ||
+					(hooks !== undefined && streamState?.state === "writable" && isCloseQueued(stream)) ||
+					(hooks !== undefined && streamState?.state === "errored" && hooks.writesClosed())
+				) {
 					return Promise.reject(new TypeError("This WritableStream has been closed."));
+				}
+				if (hooks !== undefined && streamState?.state === "writable" && !isCloseQueued(stream)) {
+					return writeInternal(native, this, hooks, args[0]);
 				}
 			}
 			return Reflect.apply(native, this, args);
 		},
 	);
+}
+
+// workerd's internal writables copy a chunk into bytes inside write(), so
+// later changes to its buffer are not delivered. An invalid chunk rejects
+// only its own write, and an empty one is a no-op.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/internal.c%2B%2B#L1314-L1323
+function writeInternal(
+	native: Function,
+	writer: unknown,
+	hooks: InternalWritableHooks,
+	chunk: unknown,
+): unknown {
+	let bytes: Uint8Array | undefined;
+	try {
+		bytes = hooks.toBytes(chunk);
+	} catch (error: unknown) {
+		return Promise.reject(error);
+	}
+	if (bytes === undefined) return Promise.resolve();
+	return Reflect.apply(native, writer, [bytes]);
 }
 
 // A tee branch's cancel() settles as soon as that branch is canceled. Node.js
@@ -282,7 +392,26 @@ function installTeeCancel(): void {
 		function tee(this: unknown): unknown {
 			const branches: unknown = Reflect.apply(native, this, []);
 			if (!Array.isArray(branches)) return branches;
+			// The branches of an internal stream report the bytes it has left as
+			// their length, as workerd's tee of a FixedLengthStream does.
+			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/identity-transform-stream.c%2B%2B#L156-L162
+			const length = isObject(this) ? internalReadables.get(this)?.length() : undefined;
+			if (length !== undefined) {
+				for (const branch of branches) {
+					if (isObject(branch)) recordExpectedLength(branch, length);
+				}
+			}
 			const canceled = [false, false];
+			// The source's cancel() gets only the reason of the branch that
+			// cancels last, where Node.js passes both reasons in an array.
+			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable/AGENTS.md?plain=1#L28
+			let lastReason: { readonly value: unknown } | undefined;
+			const sourceController = stateOf(stateOf(this)?.controller);
+			const sourceCancel = sourceController?.cancelAlgorithm;
+			if (sourceController !== undefined && typeof sourceCancel === "function") {
+				sourceController.cancelAlgorithm = (reason: unknown): unknown =>
+					sourceCancel(lastReason === undefined ? reason : lastReason.value);
+			}
 			branches.forEach((branch: unknown, index: number) => {
 				const controllerState = stateOf(stateOf(branch)?.controller);
 				const cancel = controllerState?.cancelAlgorithm;
@@ -291,8 +420,14 @@ function installTeeCancel(): void {
 				}
 				controllerState.cancelAlgorithm = (reason: unknown): unknown => {
 					canceled[index] = true;
-					const result: unknown = cancel(reason);
-					return canceled[1 - index] ? result : Promise.resolve();
+					const last = canceled[1 - index] === true;
+					if (last) lastReason = { value: reason };
+					try {
+						const result: unknown = cancel(reason);
+						return last ? result : Promise.resolve();
+					} finally {
+						lastReason = undefined;
+					}
 				};
 			});
 			return branches;
@@ -610,10 +745,58 @@ async function pipeWithAbortedSignal(
 	throw reason;
 }
 
+function isStreamOf(prototype: object, value: unknown): value is object {
+	return isObject(value) && Object.prototype.isPrototypeOf.call(prototype, value) && stateOf(value) !== undefined;
+}
+
+// workerd converts pipe options as a dictionary, each member once and in
+// declaration order, into a fresh object Node.js reads instead.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/common.h#L397-L411
+function pipeOptions(method: string, options: unknown): object {
+	const converted: Record<string, unknown> = Object.create(null);
+	if (options === undefined || options === null) return converted;
+	if (!isObject(options)) {
+		throw new TypeError(
+			`Failed to execute '${method}' on 'ReadableStream': parameter 2 is not of type 'PipeToOptions'.`,
+		);
+	}
+	for (const name of ["preventAbort", "preventCancel", "preventClose"]) {
+		const value: unknown = Reflect.get(options, name);
+		if (value !== undefined) converted[name] = Boolean(value);
+	}
+	const signal: unknown = Reflect.get(options, "signal");
+	if (signal !== undefined) {
+		if (!(signal instanceof AbortSignal)) {
+			throw new TypeError(
+				"Incorrect type for the 'signal' field on 'PipeToOptions': the provided value is not of type 'AbortSignal'.",
+			);
+		}
+		converted.signal = signal;
+	}
+	return converted;
+}
+
+const readerLockedMessage = "This ReadableStream is currently locked to a reader.";
+
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/readable.c%2B%2B#L505-L540
 function installPipeTracking(): void {
 	patchMethod(readableStreamPrototype, "pipeTo", (native) =>
 		function pipeTo(this: unknown, ...args: unknown[]): unknown {
-			const [destination, options] = args;
+			if (!isStreamOf(readableStreamPrototype, this)) throw new TypeError("Illegal invocation");
+			const [destination] = args;
+			if (!isStreamOf(writableStreamPrototype, destination)) return Reflect.apply(native, this, args);
+			let options: object;
+			try {
+				options = pipeOptions("pipeTo", args[1]);
+			} catch (error: unknown) {
+				return Promise.reject(error);
+			}
+			if (stateOf(this)?.reader !== undefined) {
+				return Promise.reject(new TypeError(readerLockedMessage));
+			}
+			if (stateOf(destination)?.writer !== undefined || lockedByPipe.has(destination)) {
+				return Promise.reject(new TypeError("This WritableStream is currently locked to a writer"));
+			}
 			const signal = pipeSignal(options);
 			if (
 				signal?.aborted === true &&
@@ -635,7 +818,7 @@ function installPipeTracking(): void {
 			) {
 				return pipeToClosingDestination(this, destination, closing, options);
 			}
-			const result: unknown = Reflect.apply(native, this, args);
+			const result: unknown = Reflect.apply(native, this, [destination, options]);
 			if (isObject(destination) && result instanceof Promise && !pipeDestinations.has(destination)) {
 				const state = { signal: pipeSignal(options) };
 				pipeDestinations.set(destination, state);
@@ -649,9 +832,23 @@ function installPipeTracking(): void {
 	);
 	patchMethod(readableStreamPrototype, "pipeThrough", (native) =>
 		function pipeThrough(this: unknown, ...args: unknown[]): unknown {
-			const [transform, options] = args;
-			const result: unknown = Reflect.apply(native, this, args);
-			const writable: unknown = isObject(transform) ? Reflect.get(transform, "writable") : undefined;
+			if (!isStreamOf(readableStreamPrototype, this)) throw new TypeError("Illegal invocation");
+			const [transform] = args;
+			if (!isObject(transform)) return Reflect.apply(native, this, args);
+			// The transform converts as a dictionary of its two sides.
+			const readable: unknown = Reflect.get(transform, "readable");
+			const writable: unknown = Reflect.get(transform, "writable");
+			if (!isStreamOf(readableStreamPrototype, readable) || !isStreamOf(writableStreamPrototype, writable)) {
+				throw new TypeError(
+					"Failed to execute 'pipeThrough' on 'ReadableStream': parameter 1 is not of type 'ReadableWritablePair'.",
+				);
+			}
+			const options = pipeOptions("pipeThrough", args[1]);
+			if (stateOf(this)?.reader !== undefined) throw new TypeError(readerLockedMessage);
+			if (stateOf(writable)?.writer !== undefined || lockedByPipe.has(writable)) {
+				throw new TypeError(writerLockedMessage);
+			}
+			const result: unknown = Reflect.apply(native, this, [{ readable, writable }, options]);
 			// pipeThrough() does not expose its pipe promise, so the entry lives as
 			// long as the writable.
 			if (isObject(writable)) pipeDestinations.set(writable, { signal: pipeSignal(options) });
@@ -740,10 +937,384 @@ function installSizeForWaitingReads(): void {
 	);
 }
 
+const inspectSymbol = Symbol.for("nodejs.util.inspect.custom");
+
+/**
+ * How an Orange stream that mirrors one of workerd's internal (C++-backed)
+ * streams differs from a JavaScript-backed stream.
+ */
+export interface InternalReadableHooks {
+	/** The reason a read pending at the reader's own cancel() rejects with. */
+	cancelReason(reason: unknown): unknown;
+	/** The bytes left to deliver, shown as `[length]`. */
+	length(): bigint | undefined;
+}
+
+export interface InternalWritableHooks {
+	/**
+	 * Copies a chunk into bytes inside write(), or returns undefined for an
+	 * empty chunk. Throws TypeError for a chunk that is not bytes.
+	 */
+	toBytes(chunk: unknown): Uint8Array | undefined;
+	/** Whether later writes reject as on a closed stream. */
+	writesClosed(): boolean;
+	/** The state workerd shows, which runs ahead of the queued writes. */
+	state(): string | undefined;
+	/** Called when code aborts the writable itself, not through a pipe. */
+	aborting(): void;
+}
+
+const internalReadables = new WeakMap<object, InternalReadableHooks>();
+const internalWritables = new WeakMap<object, InternalWritableHooks>();
+
+export function markInternalReadable(readable: object, hooks: InternalReadableHooks): void {
+	internalReadables.set(readable, hooks);
+}
+
+export function markInternalWritable(writable: object, hooks: InternalWritableHooks): void {
+	internalWritables.set(writable, hooks);
+}
+
+/** Whether a close() is queued or in flight on a writable. */
+export function isCloseQueued(writable: unknown): boolean {
+	return closingPromise(writable) !== undefined;
+}
+
+/**
+ * Replaces the sides a TransformStream's readable and writable getters
+ * return, so a subclass keeps the inherited accessors. Returns false where
+ * Node.js keeps no reachable state.
+ */
+export function replaceTransformSides(transform: object, readable: object, writable: object): boolean {
+	const state = stateOf(transform);
+	if (state === undefined || !("readable" in state) || !("writable" in state)) return false;
+	state.readable = readable;
+	state.writable = writable;
+	return true;
+}
+
+type Inspect = (value: unknown, options?: object) => string;
+
+function isInspect(value: unknown): value is Inspect {
+	return typeof value === "function";
+}
+
+function defineInspect(
+	prototype: object,
+	fields: (stream: object) => [string, unknown][],
+): void {
+	Object.defineProperty(prototype, inspectSymbol, {
+		configurable: true,
+		enumerable: false,
+		writable: true,
+		value(this: unknown, depth: number, options: object, inspect: unknown): unknown {
+			if (!isObject(this) || !isInspect(inspect)) return this;
+			const name = String(Reflect.get(this, Symbol.toStringTag) ?? "Object");
+			if (depth < 0) return `[${name}]`;
+			const parts = fields(this).map(([key, value]) => `${key}: ${inspect(value, options)}`);
+			return `${name} { ${parts.join(", ")} }`;
+		},
+	});
+}
+
+// An internal writable errors as soon as it is aborted, and closes as soon
+// as a close is queued.
+function internalWritableState(stream: object): unknown {
+	const state = stateOf(stream)?.state;
+	const hooks = internalWritables.get(stream);
+	if (hooks === undefined) return state;
+	return state === "erroring" ? "errored" : (hooks.state() ?? state);
+}
+
+// workerd's custom inspect for streams shows the lock and internal state.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/readable.c%2B%2B#L548-L562
+function installInspect(): void {
+	defineInspect(readableStreamPrototype, (stream) => [
+		["locked", Reflect.get(stream, "locked")],
+		["[state]", stateOf(stream)?.state],
+		[
+			"[supportsBYOB]",
+			Reflect.getPrototypeOf(stateOf(stream)?.controller ?? {}) === byteControllerPrototype,
+		],
+		["[length]", internalReadables.get(stream)?.length() ?? expectedLengthOf(stream)],
+	]);
+	defineInspect(writableStreamPrototype, (stream) => [
+		["locked", Reflect.get(stream, "locked")],
+		["[state]", internalWritableState(stream)],
+		["[expectsBytes]", internalWritables.has(stream)],
+	]);
+}
+
+const singleReadMessage =
+	"This ReadableStream only supports a single pending read request at a time.";
+
+// workerd's internal streams take one pending default read at a time, and a
+// read pending at the reader's own cancel() rejects with the cancel reason.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/internal.c%2B%2B#L660-L676
+function installInternalReadable(): void {
+	patchMethod(defaultReaderPrototype, "read", (native) =>
+		function read(this: unknown, ...args: unknown[]): unknown {
+			const readerState = stateOf(this);
+			const stream = readerState?.stream;
+			if (
+				isObject(stream) &&
+				internalReadables.has(stream) &&
+				queueLength(readerState?.readRequests) > 0
+			) {
+				return Promise.reject(new TypeError(singleReadMessage));
+			}
+			return Reflect.apply(native, this, args);
+		},
+	);
+	for (const [prototype, requestsKey] of [
+		[defaultReaderPrototype, "readRequests"],
+		[byobReaderPrototype, "readIntoRequests"],
+	] as const) {
+		patchMethod(prototype, "cancel", (native) =>
+			function cancel(this: unknown, ...args: unknown[]): unknown {
+				const readerState = stateOf(this);
+				const stream = readerState?.stream;
+				const hooks = isObject(stream) ? internalReadables.get(stream) : undefined;
+				if (hooks !== undefined && readerState !== undefined) {
+					const requests = queueItems(readerState[requestsKey]);
+					if (requests.length > 0) {
+						const reason = hooks.cancelReason(args[0]);
+						for (const request of requests) {
+							const requestState = stateOf(request);
+							const reject = requestState?.reject;
+							if (requestState === undefined || typeof reject !== "function") continue;
+							requestState.resolve = () => reject(reason);
+						}
+					}
+				}
+				return Reflect.apply(native, this, args);
+			},
+		);
+	}
+}
+
+function viewBuffer(view: ArrayBufferView): ArrayBufferLike {
+	return slotBytes(view).buffer;
+}
+
+function elementSizeOf(view: ArrayBufferView): number {
+	const size: unknown = Reflect.get(view.constructor, "BYTES_PER_ELEMENT");
+	return typeof size === "number" ? size : 1;
+}
+
+function isBufferSource(value: unknown): value is ArrayBuffer | SharedArrayBuffer | ArrayBufferView {
+	return isArrayBuffer(value) || isSharedArrayBuffer(value) || ArrayBuffer.isView(value);
+}
+
+function asView(value: ArrayBuffer | SharedArrayBuffer | ArrayBufferView): ArrayBufferView {
+	return ArrayBuffer.isView(value) ? value : new Uint8Array(value);
+}
+
+/**
+ * Checks a BYOB read's view and minimum as workerd does, before Node.js sees
+ * them. Returns the error to reject with, if any.
+ */
+export function byobReadError(
+	method: "read" | "readAtLeast",
+	view: unknown,
+	min: number,
+): TypeError | undefined {
+	if (!ArrayBuffer.isView(view)) {
+		const index = method === "read" ? 1 : 2;
+		return new TypeError(
+			`Failed to execute '${method}' on 'ReadableStreamBYOBReader': parameter ${index} is not of type 'ArrayBufferView'.`,
+		);
+	}
+	const byteLength = slotByteLength(view);
+	if (byteLength === 0) {
+		return new TypeError(
+			'You must call read() on a "byob" reader with a positive-sized TypedArray object.',
+		);
+	}
+	if (min === 0) return new TypeError(`Requested invalid minimum number of bytes to read (${min}).`);
+	// A negative minimum reaches these checks sign-extended to a size_t.
+	const elements = BigInt.asUintN(64, BigInt(min));
+	for (const needed of [elements, elements * BigInt(elementSizeOf(view))]) {
+		if (needed > BigInt(byteLength)) {
+			return new TypeError(`Minimum bytes to read (${needed}) exceeds size of buffer (${byteLength}).`);
+		}
+	}
+	if (isSharedArrayBuffer(viewBuffer(view))) {
+		return new TypeError("Unabled to use non-detachable ArrayBuffer.");
+	}
+	return undefined;
+}
+
+// workerd converts the arguments of a BYOB read and checks the view and its
+// minimum before the stream sees them.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/readable.c%2B%2B#L78-L131
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L3012-L3025
+function installByobArgumentChecks(): void {
+	patchMethod(byobReaderPrototype, "read", (native) =>
+		function read(this: unknown, ...args: unknown[]): unknown {
+			const [view, options] = args;
+			if (stateOf(this)?.stream === undefined) return Reflect.apply(native, this, args);
+			if (options !== undefined && options !== null && !isObject(options)) {
+				return Promise.reject(
+					new TypeError(
+						"Failed to execute 'read' on 'ReadableStreamBYOBReader': parameter 2 is not of type 'ReadableStreamBYOBReaderReadOptions'.",
+					),
+				);
+			}
+			const minValue: unknown = isObject(options) ? Reflect.get(options, "min") : undefined;
+			let min: number;
+			try {
+				min = minValue === undefined ? 1 : toInt(minValue);
+			} catch (error: unknown) {
+				return Promise.reject(error);
+			}
+			const error = byobReadError("read", view, min);
+			if (error !== undefined) return Promise.reject(error);
+			const nodeOptions: Record<string, unknown> = Object.create(null);
+			nodeOptions.min = min;
+			return Reflect.apply(native, this, [view, nodeOptions]);
+		},
+	);
+
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L2565-L2580
+	patchMethod(byobRequestPrototype, "respond", (native) =>
+		function respond(this: unknown, ...args: unknown[]): unknown {
+			const requestState = stateOf(this);
+			const view = requestState?.view;
+			if (requestState !== undefined && ArrayBuffer.isView(view)) {
+				if (slotByteLength(view) === 0) {
+					throw new TypeError("Cannot respond with a zero-length or detached view");
+				}
+				const controllerState = stateOf(requestState.controller);
+				const streamState = stateOf(controllerState?.stream)?.state;
+				const closed = controllerState?.closeRequested === true || streamState !== "readable";
+				if (closed && Number(args[0]) !== 0) {
+					throw new TypeError("The bytesWritten must be zero after the stream is closed.");
+				}
+			}
+			return Reflect.apply(native, this, args);
+		},
+	);
+
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/queue.c%2B%2B#L975-L995
+	patchMethod(byobRequestPrototype, "respondWithNewView", (native) =>
+		function respondWithNewView(this: unknown, ...args: unknown[]): unknown {
+			const [value] = args;
+			if (!isBufferSource(value)) {
+				throw new TypeError(
+					"Failed to execute 'respondWithNewView' on 'ReadableStreamBYOBRequest': parameter 1 is not of type 'BufferSource'.",
+				);
+			}
+			const view = asView(value);
+			if (ArrayBuffer.isView(stateOf(this)?.view) && isSharedArrayBuffer(viewBuffer(view))) {
+				throw new TypeError("Unable to use non-detachable ArrayBuffer.");
+			}
+			try {
+				return Reflect.apply(native, this, [view]);
+			} catch (error: unknown) {
+				// Node.js rejects a view over another buffer as an invalid argument.
+				if (
+					error instanceof Error &&
+					Reflect.get(error, "code") === "ERR_INVALID_ARG_VALUE" &&
+					error.message.includes("'view'")
+				) {
+					throw new RangeError("The underlying ArrayBuffer is not the correct length.");
+				}
+				throw error;
+			}
+		},
+	);
+
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L2775-L2783
+	patchMethod(byteControllerPrototype, "enqueue", (native) =>
+		function enqueue(this: unknown, ...args: unknown[]): unknown {
+			const [chunk] = args;
+			if (!isBufferSource(chunk)) {
+				throw new TypeError(
+					"Failed to execute 'enqueue' on 'ReadableByteStreamController': parameter 1 is not of type 'BufferSource'.",
+				);
+			}
+			const view = asView(chunk);
+			if (slotByteLength(view) === 0) throw new TypeError("Cannot enqueue a zero-length ArrayBuffer.");
+			if (isSharedArrayBuffer(viewBuffer(view))) {
+				throw new TypeError("The provided ArrayBuffer must be detachable.");
+			}
+			return Reflect.apply(native, this, [view]);
+		},
+	);
+}
+
+// workerd's controller closes as soon as close() is called: the queued
+// chunks still drain to the reader, desiredSize reads 0, a later error() is
+// ignored, and a second close() or enqueue() throws workerd's message.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L1255-L1303
+function installClosedController(prototype: object, enqueueMessage: string): void {
+	const closed = (controller: unknown): boolean => {
+		const state = stateOf(controller);
+		return state !== undefined && (state.closeRequested === true || stateOf(state.stream)?.state !== "readable");
+	};
+	const closeRequested = (controller: unknown): boolean => {
+		const state = stateOf(controller);
+		return state?.closeRequested === true && stateOf(state.stream)?.state === "readable";
+	};
+	patchMethod(prototype, "close", (native) =>
+		function close(this: unknown, ...args: unknown[]): unknown {
+			if (closed(this)) throw new TypeError("This ReadableStream is closed.");
+			return Reflect.apply(native, this, args);
+		},
+	);
+	patchMethod(prototype, "enqueue", (native) =>
+		function enqueue(this: unknown, ...args: unknown[]): unknown {
+			if (closed(this)) throw new TypeError(enqueueMessage);
+			return Reflect.apply(native, this, args);
+		},
+	);
+	patchMethod(prototype, "error", (native) =>
+		function error(this: unknown, ...args: unknown[]): unknown {
+			if (closeRequested(this)) return undefined;
+			return Reflect.apply(native, this, args);
+		},
+	);
+	const desiredSize = Object.getOwnPropertyDescriptor(prototype, "desiredSize");
+	const getter = desiredSize?.get;
+	if (desiredSize === undefined || getter === undefined) return;
+	Object.defineProperty(prototype, "desiredSize", {
+		...desiredSize,
+		get(this: unknown): unknown {
+			return closeRequested(this) ? 0 : Reflect.apply(getter, this, []);
+		},
+	});
+}
+
+const writableControllerError = method(prototypeOf("WritableStreamDefaultController"), "error");
+
+// terminate() errors the writable side with workerd's message. Erroring it
+// first leaves Node.js nothing to error.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L4636-L4642
+function installTerminateMessage(): void {
+	patchMethod(prototypeOf("TransformStreamDefaultController"), "terminate", (native) =>
+		function terminate(this: unknown, ...args: unknown[]): unknown {
+			const writable = stateOf(stateOf(this)?.stream)?.writable;
+			const writableState = stateOf(writable);
+			const controller = writableState?.controller;
+			if (writableState?.state === "writable" && controller !== undefined) {
+				Reflect.apply(writableControllerError, controller, [
+					new TypeError("The transform stream has been terminated"),
+				]);
+			}
+			return Reflect.apply(native, this, args);
+		},
+	);
+}
+
 // Without `kState`, only the patches that do not read stream state apply.
 const hasState = kState !== undefined;
+if (hasState) installInspect();
+if (hasState) installInternalReadable();
 installLockAndEnqueueMessages();
 if (hasState) installSizeForWaitingReads();
+if (hasState) installClosedController(defaultControllerPrototype, "Unable to enqueue");
+if (hasState) installClosedController(byteControllerPrototype, "This ReadableByteStreamController is closed.");
 if (hasState) installSharedChunkCopy("CompressionStream");
 if (hasState) installSharedChunkCopy("DecompressionStream");
 if (hasState) installPipeTracking();
@@ -754,4 +1325,7 @@ if (hasState) installTeeCancel();
 if (hasState) installByobRequestAtLeast();
 if (hasState) installRespondWithNewViewElementSize();
 if (hasState) installByteStreamDefaultRead();
+if (hasState) installByobArgumentChecks();
+if (hasState) installTerminateMessage();
 installReadableStreamFrom();
+installStreamIterator(readableStreamPrototype);

@@ -58,6 +58,14 @@
 		"api-tests--worker-loader-limits-test > codeSizeExceedsLimit": "Dynamic Worker code of at most 64 MiB",
 		"tests-dom-exception--dom-exception-v8 > selfReferencesCannotBeRead": "A cloned DOMException whose stack or own properties refer back to it cannot be read",
 		"api-tests--worker-loader-limits-test > envSizeExceedsLimit": "Dynamic Worker env of at most 1 MiB",
-		"tests-events--messagechannel > sharedArrayBuffersAreRejected": "No SharedArrayBuffer in a MessagePort message"
+		"tests-events--messagechannel > sharedArrayBuffersAreRejected": "No SharedArrayBuffer in a MessagePort message",
+		"tests-streams--readable-cpp > highWaterMarkValidated": "A stream highWaterMark that is a finite integer (workerd rejects Infinity)",
+		"tests-streams--transform-cpp > hwmInfinityRejected": "A stream highWaterMark that is a finite integer (workerd rejects Infinity)",
+		"tests-streams--identity-cpp > circularPipeThrough": "No pipeTo() or pipeThrough() between two identity streams (workerd: Inter-TransformStream ReadableStream.pipeTo() is not implemented)",
+		"tests-streams--identity-cpp > pipeThroughIdentityStream": "No pipeTo() or pipeThrough() between two identity streams (workerd: Inter-TransformStream ReadableStream.pipeTo() is not implemented)",
+		"tests-streams--identity-cpp > pipeToBetweenIdentityStreams": "No pipeTo() or pipeThrough() between two identity streams (workerd: Inter-TransformStream ReadableStream.pipeTo() is not implemented)",
+		"tests-streams--identity-cpp > pipeToDeliversLargeBody": "No pipeTo() or pipeThrough() between two identity streams (workerd: Inter-TransformStream ReadableStream.pipeTo() is not implemented)",
+		"tests-streams--identity-cpp > pipeToPropagatesDestinationError": "No pipeTo() or pipeThrough() between two identity streams (workerd: Inter-TransformStream ReadableStream.pipeTo() is not implemented)",
+		"tests-streams--identity-cpp > pipeToPropagatesSourceError": "No pipeTo() or pipeThrough() between two identity streams (workerd: Inter-TransformStream ReadableStream.pipeTo() is not implemented)"
 	}
 }

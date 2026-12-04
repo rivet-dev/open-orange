@@ -455,13 +455,16 @@ function installHiddenEventTargetState(prototype: object): void {
 				let state = hiddenStates.get(this);
 				if (state === undefined) {
 					if (!hiddenStatePrototypes.has(Object.getPrototypeOf(this))) {
-						// Any other EventTarget keeps the own property an assignment makes.
-						Object.defineProperty(this, key, {
+						// Any other EventTarget keeps the own property an assignment makes. The
+						// descriptor has no prototype, so a field that Worker code adds to
+						// Object.prototype does not change it.
+						const descriptor: PropertyDescriptor = Object.assign(Object.create(null), {
 							configurable: true,
 							enumerable: true,
 							value,
 							writable: true,
 						});
+						Object.defineProperty(this, key, descriptor);
 						return;
 					}
 					state = new Map();

@@ -8016,7 +8016,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/modules/node-http/index.ts",
-					"lines": "175-208"
+					"lines": "117-216"
 				},
 				{
 					"kind": "test",
@@ -8375,7 +8375,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/modules/node/timers-promises.ts",
-					"lines": "1-210"
+					"lines": "1-197"
 				},
 				{
 					"kind": "test",
@@ -8602,7 +8602,7 @@
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/modules/cloudflare-node/index.ts",
-					"lines": "43-90"
+					"lines": "45-209"
 				},
 				{
 					"kind": "test",

@@ -132,7 +132,7 @@ import { connectingIp, inboundRequestCf } from "./events/inbound-cf.js";
 import { openOrangeInternalHeaderPrefix } from "./bindings/durable-objects/transport-head.js";
 import { configureCacheStorage } from "./globals/cache.js";
 import { encodeBody, outgoingBodyCoding } from "./globals/content-encoding.js";
-import { bodyChunkBytes, Headers, Request, Response } from "./globals/http.js";
+import { Headers, Request, Response, sentBodyChunkBytes } from "./globals/http.js";
 import { setRequestSignalPassthrough } from "./internal/request-signal-passthrough.js";
 import { removeTemporal } from "./globals/node-polyfills.js";
 import type { WebSocket } from "./globals/websocket.js";
@@ -321,7 +321,7 @@ async function writeResponse(
 			const result = await reader.read();
 			if (result.done) break;
 			// Workerd sends any ArrayBuffer or ArrayBufferView chunk of a body.
-			const bytes = bodyChunkBytes(result.value);
+			const bytes = sentBodyChunkBytes(result.value);
 			if (bytes.byteLength === 0) continue;
 			if (!response.write(bytes)) {
 				const writable = await new Promise<boolean>((resolveWritable) => {

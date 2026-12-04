@@ -5,7 +5,7 @@
 // it are skipped.
 
 import { isArrayBuffer, isSharedArrayBuffer, slotByteLength, slotBytes } from "./buffer-slots.js";
-import { toInt } from "./stream-arguments.js";
+import { setWritableStartNow, toInt } from "./stream-arguments.js";
 import { installStreamIterator } from "./stream-iterator.js";
 import { expectedLengthOf, recordExpectedLength } from "./web-compat.js";
 
@@ -258,6 +258,20 @@ function isPendingWrite(value: unknown): value is PendingWrite {
 
 const ignore = (): void => {};
 
+const abortPromises = new WeakMap<object, Promise<unknown>>();
+
+// Every abort() of a writable after its first settles as the first did, also
+// once the stream has errored, where Node.js fulfills a later abort.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L4121-L4146
+function firstAbort(stream: unknown, abort: () => unknown): unknown {
+	if (!isObject(stream)) return abort();
+	const first = abortPromises.get(stream);
+	if (first !== undefined) return first.then(() => undefined);
+	const result = abort();
+	if (result instanceof Promise) abortPromises.set(stream, result);
+	return result;
+}
+
 // Workerd rejects the writes still queued behind the in-flight write when a
 // writer releases its lock, and the next writer starts with an empty queue.
 // The chunks stay in Node's queue, so their completion is ignored instead.
@@ -305,7 +319,7 @@ function installWriterRelease(): void {
 	patchMethod(writableStreamPrototype, "abort", (native) =>
 		function abort(this: unknown, ...args: unknown[]): unknown {
 			if (isObject(this) && stateOf(this)?.writer === undefined) internalWritables.get(this)?.aborting();
-			return Reflect.apply(native, this, args);
+			return firstAbort(this, () => Reflect.apply(native, this, args));
 		},
 	);
 	// A released writer's members fail with workerd's message.
@@ -318,8 +332,9 @@ function installWriterRelease(): void {
 					return Promise.reject(new TypeError(writerReleasedMessage));
 				}
 				const stream = writerState?.stream;
-				if (name === "abort" && isObject(stream)) internalWritables.get(stream)?.aborting();
-				return Reflect.apply(native, this, args);
+				if (name !== "abort") return Reflect.apply(native, this, args);
+				if (isObject(stream)) internalWritables.get(stream)?.aborting();
+				return firstAbort(stream, () => Reflect.apply(native, this, args));
 			},
 		);
 	}
@@ -332,6 +347,14 @@ function installWriterRelease(): void {
 				const writerState = stateOf(this);
 				if (writerState !== undefined && writerState.stream === undefined) {
 					throw new TypeError(writerReleasedMessage);
+				}
+				// While the stream errors, workerd still reports what its queue
+				// leaves room for, where Node.js reports null.
+				// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/writable/AGENTS.md?plain=1#L47
+				const streamState = stateOf(writerState?.stream);
+				const controllerState = stateOf(streamState?.controller);
+				if (streamState?.state === "erroring" && controllerState !== undefined) {
+					return Number(controllerState.highWaterMark) - Number(controllerState.queueTotalSize);
 				}
 				return Reflect.apply(desiredSizeGetter, this, []);
 			},
@@ -359,7 +382,18 @@ function installWriterRelease(): void {
 					return writeInternal(native, this, hooks, args[0]);
 				}
 			}
-			return Reflect.apply(native, this, args);
+			const result: unknown = Reflect.apply(native, this, args);
+			// A size() that released the writer fails the write with workerd's
+			// released-writer message.
+			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/writable/reentrancy.js#L45-L70
+			if (writerState === undefined || writerState.stream !== undefined || !(result instanceof Promise)) {
+				return result;
+			}
+			return result.then(undefined, (error: unknown) => {
+				throw isNodeStateError(error, "Mismatched WritableStreams")
+					? new TypeError(writerReleasedMessage)
+					: error;
+			});
 		},
 	);
 }
@@ -384,14 +418,35 @@ function writeInternal(
 	return Reflect.apply(native, writer, [bytes]);
 }
 
+// tee() leaves the stream disturbed, so a body that was teed counts as used.
+// Node.js disturbs it only when a branch reads.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L3196-L3199
+export function markTeed(stream: unknown): void {
+	const streamState = stateOf(stream);
+	if (streamState !== undefined) streamState.disturbed = true;
+}
+
+function settleBranch(branch: unknown, errored: boolean, error: unknown): void {
+	const branchState = stateOf(branch);
+	const controller = branchState?.controller;
+	if (branchState?.state !== "readable" || !isObject(controller)) return;
+	const prototype =
+		Reflect.getPrototypeOf(controller) === byteControllerPrototype ? byteControllerPrototype : defaultControllerPrototype;
+	Reflect.apply(method(prototype, errored ? "error" : "close"), controller, errored ? [error] : []);
+}
+
 // A tee branch's cancel() settles as soon as that branch is canceled. Node.js
 // follows the spec and waits until both branches are canceled.
 // https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/tests/streams-tee-edge-cases-test.js#L118-L163
 function installTeeCancel(): void {
 	patchMethod(readableStreamPrototype, "tee", (native) =>
 		function tee(this: unknown): unknown {
+			const sourceState = stateOf(this);
+			const settled = sourceState?.state;
+			const storedError = sourceState?.storedError;
 			const branches: unknown = Reflect.apply(native, this, []);
 			if (!Array.isArray(branches)) return branches;
+			markTeed(this);
 			// The branches of an internal stream report the bytes it has left as
 			// their length, as workerd's tee of a FixedLengthStream does.
 			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/identity-transform-stream.c%2B%2B#L156-L162
@@ -430,6 +485,12 @@ function installTeeCancel(): void {
 					}
 				};
 			});
+			// The branches of a closed or errored stream share its state at
+			// once, where Node.js settles them after a read of the source.
+			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable-byte/byob-reader.js#L761-L766
+			if (settled === "closed" || settled === "errored") {
+				for (const branch of branches) settleBranch(branch, settled === "errored", storedError);
+			}
 			return branches;
 		},
 	);
@@ -597,51 +658,177 @@ function installByteStreamDefaultRead(): void {
 
 const controllerEnqueue = method(defaultControllerPrototype, "enqueue");
 const controllerClose = method(defaultControllerPrototype, "close");
+const controllerError = method(defaultControllerPrototype, "error");
 
-function nextResult(value: unknown, step: string): { done: boolean; value: unknown } {
-	if (!isObject(value)) {
-		throw new TypeError(
-			`The promise returned by the iterator.${step}() method must fulfill with an object`,
-		);
-	}
-	return { done: Boolean(Reflect.get(value, "done")), value: Reflect.get(value, "value") };
+// A step of an iterator: its value, or none when the iterator ended without one.
+// The value is boxed without a prototype, so a promise value is not adopted by
+// the promises that carry it, and the box has no then for a Worker to patch.
+const noValue = Symbol("noValue");
+type StepValue = { readonly value: unknown } | typeof noValue;
+
+function boxed(value: unknown): StepValue {
+	if (value === noValue) return noValue;
+	const box = { value };
+	Object.setPrototypeOf(box, null);
+	return box;
 }
 
-// ReadableStream.from() as in the Streams spec. Node.js fails with an internal
-// error message when the iterator's return property is not callable.
-// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/tests/streams-test.js#L508-L527
-function installReadableStreamFrom(): void {
-	const native = method(NativeReadableStream, "from");
-	const from = function from(this: unknown, iterable: unknown): unknown {
-		const getIterator: unknown =
-			iterable === null || iterable === undefined
-				? undefined
-				: (Reflect.get(Object(iterable), Symbol.asyncIterator) ??
-					Reflect.get(Object(iterable), Symbol.iterator));
-		if (typeof getIterator !== "function") return Reflect.apply(native, this, [iterable]);
-		const iterator: unknown = Reflect.apply(getIterator, iterable, []);
-		if (!isObject(iterator)) {
-			throw new TypeError("The iterator method must return an object");
+interface StepResult {
+	readonly done: boolean;
+	readonly value: unknown;
+}
+
+// Reads an iterator result as jsg's GeneratorNext does: done, then value, and
+// a done result keeps a value other than undefined.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/jsg/iterator.h#L450-L500
+function stepResult(result: unknown): StepResult | undefined {
+	if (!isObject(result)) return undefined;
+	const done = Boolean(Reflect.get(result, "done"));
+	const value: unknown = Reflect.get(result, "value");
+	return { done, value: done && value === undefined ? noValue : value };
+}
+
+function resolvedStep(resolution: unknown): StepResult {
+	const result = stepResult(resolution);
+	if (result === undefined) {
+		throw new TypeError("Incorrect type for Promise: the Promise did not resolve to 'GeneratorNext'.");
+	}
+	return result;
+}
+
+// What an iterator method returned, as jsg converts a callback's
+// Promise<GeneratorNext>: a promise or thenable settles first, and anything
+// else converts at once, so a synchronous iterator settles a tick earlier.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/jsg/promise.h#L667-L734
+function stepPromise(returned: unknown): Promise<StepResult> {
+	if (returned instanceof Promise) return returned.then(resolvedStep);
+	if (isObject(returned) && "then" in returned) return new Promise((resolve) => resolve(returned)).then(resolvedStep);
+	const result = stepResult(returned);
+	if (result === undefined) throw new TypeError("Callback returned incorrect type; expected 'Promise'");
+	return Promise.resolve(result);
+}
+
+// The iterator behind ReadableStream.from(), as workerd's jsg::AsyncGenerator
+// drives it: next, throw and return are read once, a missing next() ends the
+// stream, an error from next() goes to throw() when the iterator has one, and
+// a return that is not callable fails only the cancel.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/jsg/iterator.h#L194-L377
+class FromIterator {
+	#done = false;
+	readonly #iterator: object;
+	readonly #next: unknown;
+	readonly #throw: unknown;
+	readonly #return: unknown;
+
+	constructor(iterator: object) {
+		this.#iterator = iterator;
+		this.#next = Reflect.get(iterator, "next");
+		this.#throw = Reflect.get(iterator, "throw");
+		this.#return = Reflect.get(iterator, "return");
+	}
+
+	#settle(returned: unknown): Promise<StepValue> {
+		return stepPromise(returned).then((result) => {
+			if (result.done) this.#done = true;
+			return boxed(result.value);
+		});
+	}
+
+	next(): Promise<StepValue> {
+		if (this.#done || typeof this.#next !== "function") return Promise.resolve(noValue);
+		try {
+			return this.#settle(Reflect.apply(this.#next, this.#iterator, [])).then(undefined, (error: unknown) =>
+				this.#handleThrow(error),
+			);
+		} catch (error: unknown) {
+			return this.#handleThrow(error);
 		}
+	}
+
+	return(reason: unknown): Promise<StepValue> {
+		if (this.#done) return Promise.resolve(noValue);
+		const method = this.#return;
+		if (method === undefined || method === null) {
+			this.#done = true;
+			return Promise.resolve(noValue);
+		}
+		if (typeof method !== "function") {
+			return Promise.reject(new TypeError("Property 'return' is not a function"));
+		}
+		try {
+			return this.#settle(Reflect.apply(method, this.#iterator, [reason]));
+		} catch (error: unknown) {
+			this.#done = true;
+			return Promise.reject(error);
+		}
+	}
+
+	#handleThrow(error: unknown): Promise<StepValue> {
+		let reason = error;
+		if (typeof this.#throw === "function") {
+			try {
+				return this.#settle(Reflect.apply(this.#throw, this.#iterator, [error]));
+			} catch (thrown: unknown) {
+				reason = thrown;
+			}
+		}
+		this.#done = true;
+		return Promise.reject(reason);
+	}
+}
+
+// ReadableStream.from() as workerd builds it: one next() per pull, a promise
+// value awaited before it is enqueued, a value that ends the iterator still
+// enqueued, and cancel() calling return() and ignoring its value. A string is
+// iterated by code unit, and any other primitive is refused.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L5134-L5185
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/jsg/iterator.h#L532-L562
+function installReadableStreamFrom(): void {
+	const notIterable = (): TypeError =>
+		new TypeError("Failed to execute 'from' on 'ReadableStream': parameter 1 is not of type 'AsyncGenerator'.");
+	const from = function from(this: unknown, value: unknown): unknown {
+		const iterable: unknown = typeof value === "string" ? Object(value) : value;
+		if (!isObject(iterable)) throw notIterable();
+		let getIterator: unknown = Reflect.get(iterable, Symbol.asyncIterator);
+		if (getIterator === undefined || getIterator === null) {
+			getIterator = Reflect.get(iterable, Symbol.iterator);
+		}
+		if (typeof getIterator !== "function") throw notIterable();
+		const iterator: unknown = Reflect.apply(getIterator, iterable, []);
+		if (!isObject(iterator)) throw notIterable();
+		const generator = new FromIterator(iterator);
 		return Reflect.construct(NativeReadableStream, [
 			{
-				async pull(controller: object) {
-					const next: unknown = Reflect.get(iterator, "next");
-					if (typeof next !== "function") throw new TypeError("iterator.next is not a function");
-					const result = nextResult(await Reflect.apply(next, iterator, []), "next");
-					if (result.done) Reflect.apply(controllerClose, controller, []);
-					else Reflect.apply(controllerEnqueue, controller, [await result.value]);
+				__proto__: null,
+				pull(controller: object): Promise<void> {
+					return generator.next().then(
+						(step) => {
+							if (step === noValue) {
+								Reflect.apply(controllerClose, controller, []);
+							} else if (step.value instanceof Promise) {
+								return step.value.then((settled: unknown) => {
+									Reflect.apply(controllerEnqueue, controller, [settled]);
+								});
+							} else {
+								Reflect.apply(controllerEnqueue, controller, [step.value]);
+							}
+							return undefined;
+						},
+						(error: unknown) => {
+							Reflect.apply(controllerError, controller, [error]);
+							throw error;
+						},
+					);
 				},
-				async cancel(reason: unknown) {
-					const returnMethod: unknown = Reflect.get(iterator, "return");
-					if (returnMethod === undefined || returnMethod === null) return;
-					if (typeof returnMethod !== "function") {
-						throw new TypeError("The iterator's return property is not a function");
-					}
-					nextResult(await Reflect.apply(returnMethod, iterator, [reason]), "return");
+				cancel(reason: unknown): Promise<void> {
+					// The stream is canceled, so a value return() gives, a rejected
+					// promise included, is dropped.
+					return generator.return(reason).then((step) => {
+						if (step !== noValue && step.value instanceof Promise) step.value.catch(() => {});
+					});
 				},
 			},
-			{ highWaterMark: 0 },
+			{ __proto__: null, highWaterMark: 0 },
 		]);
 	};
 	Object.defineProperty(NativeReadableStream, "from", {
@@ -1286,6 +1473,410 @@ function installClosedController(prototype: object, enqueueMessage: string): voi
 	});
 }
 
+interface FilledPullInto extends PullIntoDescriptor {
+	buffer: ArrayBuffer;
+	byteOffset: number;
+	ctor: Function;
+}
+
+function isFilledPullInto(value: unknown): value is FilledPullInto {
+	return (
+		isPullIntoDescriptor(value) &&
+		value.bytesFilled > 0 &&
+		Reflect.get(value, "buffer") instanceof ArrayBuffer &&
+		typeof Reflect.get(value, "byteOffset") === "number" &&
+		typeof Reflect.get(value, "ctor") === "function"
+	);
+}
+
+// close() with a BYOB read that holds fewer bytes than it needs, below its min
+// or part of an element, fulfills that read with the whole elements it holds
+// and done=false, before the stream closes. The next read then reports done.
+// Node.js errors the stream on a part of an element and otherwise leaves the
+// read for the source to respond(0), which reports done with the bytes.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable-byte/AGENTS.md?plain=1#L24
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable-byte/AGENTS.md?plain=1#L29
+// Takes the read out of the stream and returns what fulfills it, or undefined
+// when the stream has no such read.
+function takePartialReadAtClose(controllerState: State): (() => void) | undefined {
+	if (controllerState.closeRequested === true) return undefined;
+	const streamState = stateOf(controllerState.stream);
+	if (streamState?.state !== "readable" || Number(controllerState.queueTotalSize) > 0) return undefined;
+	const pullIntos = queueItems(controllerState.pendingPullIntos);
+	const pullInto = pullIntos[0];
+	if (!isFilledPullInto(pullInto) || Reflect.get(pullInto, "type") !== "byob") return undefined;
+	const readerState = stateOf(streamState.reader);
+	const requests = queueItems(readerState?.readIntoRequests);
+	// A tee() branch reads its source with requests of its own, which this
+	// leaves to Node.js.
+	const requestState = stateOf(requests[0]);
+	const resolve = requestState?.resolve;
+	if (readerState === undefined || typeof resolve !== "function") return undefined;
+	const elements = Math.floor(pullInto.bytesFilled / pullInto.elementSize);
+	const view: unknown = Reflect.construct(pullInto.ctor, [pullInto.buffer, pullInto.byteOffset, elements]);
+	replaceQueueItems(controllerState.pendingPullIntos, pullIntos.slice(1));
+	replaceQueueItems(readerState.readIntoRequests, requests.slice(1));
+	const byobRequestState = stateOf(controllerState.byobRequest);
+	if (byobRequestState !== undefined) {
+		byobRequestState.controller = undefined;
+		byobRequestState.view = null;
+		controllerState.byobRequest = null;
+	}
+	return () => Reflect.apply(resolve, undefined, [{ value: view, done: false }]);
+}
+
+const nativeQueueMicrotask = globalThis.queueMicrotask;
+
+function installPartialReadClose(): void {
+	patchMethod(byteControllerPrototype, "close", (native) =>
+		function close(this: unknown, ...args: unknown[]): unknown {
+			const controllerState = stateOf(this);
+			const fulfill = controllerState === undefined ? undefined : takePartialReadAtClose(controllerState);
+			if (fulfill === undefined) return Reflect.apply(native, this, args);
+			// The read settles one microtask later, so resolving it, which looks
+			// up a then property, runs no Worker code inside close(). The reader's
+			// closed promise waits for it, so the read still settles first.
+			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/tests/streams-byob-close-reentry-test.js#L92-L98
+			const closeCache = stateOf(stateOf(controllerState?.stream)?.reader)?.close;
+			const closedResolve: unknown = isObject(closeCache) ? Reflect.get(closeCache, "resolve") : undefined;
+			let closed = false;
+			if (isObject(closeCache) && typeof closedResolve === "function") {
+				Reflect.set(closeCache, "resolve", () => {
+					closed = true;
+				});
+			}
+			try {
+				return Reflect.apply(native, this, args);
+			} finally {
+				if (isObject(closeCache) && typeof closedResolve === "function") {
+					Reflect.set(closeCache, "resolve", closedResolve);
+				}
+				nativeQueueMicrotask(() => {
+					fulfill();
+					if (closed && typeof closedResolve === "function") Reflect.apply(closedResolve, undefined, []);
+				});
+			}
+		},
+	);
+}
+
+// A default read that the queue fills does not pull. Workerd pulls for a read
+// only when the queue has no data for it, so after a read drains the queue
+// the next pull waits for the next read. Node.js pulls after every read that
+// leaves the queue below its high-water mark. Node.js pulls only when it is
+// not pulling already, so marking it pulling for the read skips that pull.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/streams/standard.c%2B%2B#L2480-L2485
+function installReadFromQueueWithoutPull(): void {
+	patchMethod(defaultReaderPrototype, "read", (native) =>
+		function read(this: unknown, ...args: unknown[]): unknown {
+			const controller = stateOf(stateOf(this)?.stream)?.controller;
+			const controllerState = stateOf(controller);
+			const queued =
+				controllerState !== undefined &&
+				(isObject(controller) && Reflect.getPrototypeOf(controller) === byteControllerPrototype
+					? Number(controllerState.queueTotalSize) > 0
+					: queueLength(controllerState.queue) > 0);
+			if (controllerState === undefined || !queued || controllerState.pulling !== false) {
+				return Reflect.apply(native, this, args);
+			}
+			const pullAgain = controllerState.pullAgain;
+			controllerState.pulling = true;
+			try {
+				return Reflect.apply(native, this, args);
+			} finally {
+				controllerState.pulling = false;
+				controllerState.pullAgain = pullAgain;
+			}
+		},
+	);
+}
+
+interface QueuedValue {
+	readonly value: unknown;
+	readonly size: number;
+}
+
+function isQueuedValue(value: unknown): value is QueuedValue {
+	return isObject(value) && "value" in value && typeof Reflect.get(value, "size") === "number";
+}
+
+// Node.js keeps a value stream's queue as an Array of { value, size } records,
+// or in newer v24 releases as a ring buffer of value and size pairs.
+function isPairQueue(queue: unknown): queue is {
+	head: number;
+	tail: number;
+	length: number;
+	capacityMask: number;
+	list: unknown[];
+	shiftPair(): unknown;
+	dequeuedSize: unknown;
+} {
+	return (
+		isObject(queue) &&
+		Array.isArray(Reflect.get(queue, "list")) &&
+		typeof Reflect.get(queue, "tail") === "number" &&
+		typeof Reflect.get(queue, "capacityMask") === "number" &&
+		typeof Reflect.get(queue, "shiftPair") === "function"
+	);
+}
+
+function popLastValue(queue: unknown): QueuedValue | undefined {
+	if (Array.isArray(queue)) {
+		const last: unknown = queue.at(-1);
+		if (!isQueuedValue(last)) return undefined;
+		queue.pop();
+		return last;
+	}
+	if (!isPairQueue(queue) || queue.length === 0) return undefined;
+	const tail = (queue.tail - 2) & queue.capacityMask;
+	const value: unknown = queue.list[tail];
+	const size: unknown = queue.list[tail + 1];
+	if (typeof size !== "number") return undefined;
+	queue.list[tail] = undefined;
+	queue.list[tail + 1] = undefined;
+	queue.tail = tail;
+	queue.length -= 1;
+	if (queue.length === 0) {
+		queue.head = 0;
+		queue.tail = 0;
+	}
+	return { value, size };
+}
+
+function shiftFirstValue(queue: unknown): QueuedValue | undefined {
+	if (Array.isArray(queue)) {
+		const first: unknown = queue[0];
+		if (!isQueuedValue(first)) return undefined;
+		queue.shift();
+		return first;
+	}
+	if (!isPairQueue(queue) || queue.length === 0) return undefined;
+	const value: unknown = queue.shiftPair();
+	const size: unknown = queue.dequeuedSize;
+	return { value, size: typeof size === "number" ? size : 0 };
+}
+
+// What workerd does when size() reenters the stream it runs for. A close()
+// inside it drops the chunk being enqueued, where Node.js still queues it
+// behind the close request. A read() inside it, which finds the queue empty,
+// gets that chunk, where Node.js queues it and leaves the read for the next.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable/AGENTS.md?plain=1#L47
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable/reentrancy.js#L98-L103
+function installEnqueueReentrancy(): void {
+	patchMethod(defaultControllerPrototype, "enqueue", (native) =>
+		function enqueue(this: unknown, ...args: unknown[]): unknown {
+			const controllerState = stateOf(this);
+			const streamState = stateOf(controllerState?.stream);
+			if (controllerState === undefined || streamState?.state !== "readable") {
+				return Reflect.apply(native, this, args);
+			}
+			const readerState = stateOf(streamState.reader);
+			const waiting = queueLength(readerState?.readRequests) > 0;
+			const queued = queueLength(controllerState.queue);
+			const closeRequested = controllerState.closeRequested === true;
+			const result: unknown = Reflect.apply(native, this, args);
+			if (waiting || queueLength(controllerState.queue) !== queued + 1) return result;
+			if (!closeRequested && controllerState.closeRequested === true) {
+				if (streamState.state === "readable") dropQueued(controllerState, popLastValue(controllerState.queue));
+				return result;
+			}
+			const requests = queueItems(readerState?.readRequests);
+			const resolve = stateOf(requests[0])?.resolve;
+			if (queued !== 0 || readerState === undefined || typeof resolve !== "function") return result;
+			const entry = shiftFirstValue(controllerState.queue);
+			if (entry === undefined) return result;
+			dropQueued(controllerState, entry);
+			replaceQueueItems(readerState.readRequests, requests.slice(1));
+			Reflect.apply(resolve, undefined, [{ value: entry.value, done: false }]);
+			return result;
+		},
+	);
+}
+
+function dropQueued(controllerState: State, entry: QueuedValue | undefined): void {
+	if (entry === undefined) return;
+	const total = Number(controllerState.queueTotalSize) - entry.size;
+	controllerState.queueTotalSize = total < 0 ? 0 : total;
+}
+
+// Pull-into descriptors whose byobRequest the source has seen, and those a
+// partial enqueue then revoked.
+const exposedPullIntos = new WeakSet<object>();
+const revokedPullIntos = new WeakSet<object>();
+
+function headPullInto(controllerState: State | undefined): object | undefined {
+	const head: unknown = queueItems(controllerState?.pendingPullIntos)[0];
+	return isObject(head) ? head : undefined;
+}
+
+// The byobRequest rules of workerd's byte queue. Once the source has seen a
+// read's byobRequest, an enqueue that only partly fills the read revokes it
+// and exposes none for that read. A respond() that only partly fills the read
+// keeps the same request, over the rest of the read's buffer. Node.js exposes
+// a fresh request after either.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable-byte/AGENTS.md?plain=1#L38
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/tests/streams-byob-progress-test.js#L233-L264
+function installByobRequestProgress(): void {
+	const descriptor = Object.getOwnPropertyDescriptor(byteControllerPrototype, "byobRequest");
+	const getter = descriptor?.get;
+	if (descriptor === undefined || getter === undefined) return;
+	Object.defineProperty(byteControllerPrototype, "byobRequest", {
+		...descriptor,
+		get(this: unknown): unknown {
+			const head = headPullInto(stateOf(this));
+			if (head !== undefined && revokedPullIntos.has(head)) return null;
+			const request: unknown = Reflect.apply(getter, this, []);
+			if (request !== null && head !== undefined) exposedPullIntos.add(head);
+			return request;
+		},
+	});
+	patchMethod(byteControllerPrototype, "enqueue", (native) =>
+		function enqueue(this: unknown, ...args: unknown[]): unknown {
+			const head = headPullInto(stateOf(this));
+			const result: unknown = Reflect.apply(native, this, args);
+			if (head !== undefined && exposedPullIntos.has(head) && headPullInto(stateOf(this)) === head) {
+				revokedPullIntos.add(head);
+			}
+			return result;
+		},
+	);
+	for (const name of ["respond", "respondWithNewView"]) {
+		patchMethod(byobRequestPrototype, name, (native) =>
+			function respond(this: unknown, ...args: unknown[]): unknown {
+				const requestState = stateOf(this);
+				const controller = requestState?.controller;
+				const controllerState = stateOf(controller);
+				const head = headPullInto(controllerState);
+				const result: unknown = Reflect.apply(native, this, args);
+				const pullInto = headPullInto(controllerState);
+				if (
+					requestState === undefined ||
+					controllerState === undefined ||
+					head === undefined ||
+					pullInto !== head ||
+					!isFilledPullInto(pullInto) ||
+					pullInto.buffer.detached ||
+					stateOf(controllerState.stream)?.state !== "readable"
+				) {
+					return result;
+				}
+				const byteLength = Number(Reflect.get(pullInto, "byteLength"));
+				requestState.controller = controller;
+				requestState.view = new Uint8Array(
+					pullInto.buffer,
+					pullInto.byteOffset + pullInto.bytesFilled,
+					byteLength - pullInto.bytesFilled,
+				);
+				controllerState.byobRequest = this;
+				return result;
+			},
+		);
+	}
+}
+
+// Canceling a byte stream fulfills its pending reads as done with an empty
+// view, a read(view) with its own buffer back. Node.js fulfills them with
+// undefined. A tee() branch's reads of its source are left to Node.js, and
+// so are an internal stream's, which reject as a native body's do.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable-byte/AGENTS.md?plain=1#L39
+function settleReadsAtCancel(stream: unknown): void {
+	if (!isObject(stream) || internalReadables.has(stream)) return;
+	const streamState = stateOf(stream);
+	const controller = streamState?.controller;
+	if (!isObject(controller) || Reflect.getPrototypeOf(controller) !== byteControllerPrototype) return;
+	if (streamState?.state !== "readable") return;
+	const readerState = stateOf(streamState.reader);
+	if (readerState === undefined) return;
+	const key = readerState.readIntoRequests !== undefined ? "readIntoRequests" : "readRequests";
+	const requests = queueItems(readerState[key]);
+	if (requests.length === 0 || requests.some((request) => typeof stateOf(request)?.resolve !== "function")) return;
+	const pullIntos = queueItems(stateOf(controller)?.pendingPullIntos).filter(
+		(pullInto) => isObject(pullInto) && Reflect.get(pullInto, "type") === "byob",
+	);
+	replaceQueueItems(readerState[key], []);
+	requests.forEach((request, index) => {
+		const pullInto = pullIntos[index];
+		const ctor: unknown = isObject(pullInto) ? Reflect.get(pullInto, "ctor") : undefined;
+		const buffer: unknown = isObject(pullInto) ? Reflect.get(pullInto, "buffer") : undefined;
+		const value: unknown =
+			key === "readIntoRequests" &&
+			isObject(pullInto) &&
+			typeof ctor === "function" &&
+			buffer instanceof ArrayBuffer &&
+			!buffer.detached
+				? Reflect.construct(ctor, [buffer, Reflect.get(pullInto, "byteOffset"), 0])
+				: new Uint8Array(0);
+		const resolve = stateOf(request)?.resolve;
+		if (typeof resolve === "function") Reflect.apply(resolve, undefined, [{ value, done: true }]);
+	});
+}
+
+function installCancelSettlesReads(): void {
+	for (const prototype of [defaultReaderPrototype, byobReaderPrototype]) {
+		patchMethod(prototype, "cancel", (native) =>
+			function cancel(this: unknown, ...args: unknown[]): unknown {
+				settleReadsAtCancel(stateOf(this)?.stream);
+				return Reflect.apply(native, this, args);
+			},
+		);
+	}
+}
+
+// A closed or errored stream gives a BYOB reader whatever its source, as a
+// value stream's tee() branches and bodies do in workerd: its reads report
+// done with an empty view or reject with the stored error. Node.js gives one
+// only to a byte stream. The stream stays locked to a reader of its own.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/streams/readable-byte/byob-reader.js#L719-L784
+function installSettledByobReader(): void {
+	patchMethod(readableStreamPrototype, "getReader", (native) =>
+		function getReader(this: unknown, ...args: unknown[]): unknown {
+			const streamState = stateOf(this);
+			const controller = streamState?.controller;
+			// Not destructured: that reaches Array.prototype[Symbol.iterator], which a Worker can patch.
+			const options = args[0];
+			if (
+				streamState === undefined ||
+				(streamState.state !== "closed" && streamState.state !== "errored") ||
+				streamState.reader !== undefined ||
+				(isObject(controller) && Reflect.getPrototypeOf(controller) === byteControllerPrototype) ||
+				!isObject(options)
+			) {
+				return Reflect.apply(native, this, args);
+			}
+			const mode: unknown = Reflect.get(options, "mode");
+			if (mode === undefined || String(mode) !== "byob") return Reflect.apply(native, this, [{ mode }]);
+			const errored = streamState.state === "errored";
+			const storedError = streamState.storedError;
+			Reflect.apply(native, this, []);
+			const settled: unknown = Reflect.construct(NativeReadableStream, [
+				{
+					__proto__: null,
+					type: "bytes",
+					start(settledController: unknown) {
+						const name = errored ? "error" : "close";
+						Reflect.apply(method(byteControllerPrototype, name), settledController, errored ? [storedError] : []);
+					},
+				},
+			]);
+			return Reflect.apply(native, settled, [{ mode: "byob" }]);
+		},
+	);
+}
+
+// A thenable that never settles. Node.js marks a controller started when its
+// start result settles, and asserts the stream is still writable then, which a
+// stream started at once may no longer be.
+const neverSettles = { then(): void {} };
+
+function installWritableStartNow(): void {
+	setWritableStartNow((controller) => {
+		const controllerState = stateOf(controller);
+		if (controllerState === undefined) return undefined;
+		controllerState.started = true;
+		return { result: neverSettles };
+	});
+}
+
 const writableControllerError = method(prototypeOf("WritableStreamDefaultController"), "error");
 
 // terminate() errors the writable side with workerd's message. Erroring it
@@ -1315,6 +1906,13 @@ installLockAndEnqueueMessages();
 if (hasState) installSizeForWaitingReads();
 if (hasState) installClosedController(defaultControllerPrototype, "Unable to enqueue");
 if (hasState) installClosedController(byteControllerPrototype, "This ReadableByteStreamController is closed.");
+if (hasState) installPartialReadClose();
+if (hasState) installWritableStartNow();
+if (hasState) installReadFromQueueWithoutPull();
+if (hasState) installEnqueueReentrancy();
+if (hasState) installByobRequestProgress();
+if (hasState) installCancelSettlesReads();
+if (hasState) installSettledByobReader();
 if (hasState) installSharedChunkCopy("CompressionStream");
 if (hasState) installSharedChunkCopy("DecompressionStream");
 if (hasState) installPipeTracking();

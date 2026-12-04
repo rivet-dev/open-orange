@@ -31,7 +31,7 @@ import {
 import { DurableObjectRpcSessionTarget } from "../bindings/durable-objects/rpc/session.js";
 import { attachDurableObjectRpcSessionWebSocket } from "../bindings/durable-objects/rpc/websocket.js";
 import { readDurableObjectRequestHead } from "../bindings/durable-objects/transport-head.js";
-import { bodyChunkBytes, Headers, Request, type RequestInit } from "../globals/http.js";
+import { bodyChunkBytes, Headers, Request, type RequestInit, sentBodyChunkBytes } from "../globals/http.js";
 import type { Response } from "../globals/http.js";
 import {
 	closeUncoupledWorkerWebSocket,
@@ -142,7 +142,7 @@ async function writeBody(
 		for (;;) {
 			const result = await reader.read();
 			if (result.done) break;
-			const bytes = bodyChunkBytes(result.value);
+			const bytes = sentBodyChunkBytes(result.value);
 			if (bytes.byteLength === 0) continue;
 			if (!outgoing.write(bytes)) {
 				const writable = await new Promise<boolean>((resolveWritable) => {

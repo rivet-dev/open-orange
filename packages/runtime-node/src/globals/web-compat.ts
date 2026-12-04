@@ -125,13 +125,16 @@ export function workerdBlobConstructor<Constructor extends Function>(
 	return new Proxy(native, {
 		construct(target, args, newTarget) {
 			const [parts, options] = args;
-			// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/blob.h#L30-L35
-			if (
-				typeof options === "object" &&
-				options !== null &&
-				Reflect.get(options, "endings") !== undefined
-			) {
-				throw new Error("The 'endings' field on 'Options' is not implemented.");
+			// Node.js converts `endings: "native"` as workerd does on Linux, so only workerd's
+			// message for a value outside the enum differs.
+			// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/blob.c%2B%2B#L20-L29
+			if (typeof options === "object" && options !== null) {
+				const endings: unknown = Reflect.get(options, "endings");
+				if (endings !== undefined && endings !== "transparent" && endings !== "native") {
+					throw new TypeError(
+						`The provided value '${String(endings)}' is not a valid enum value of type EndingType.`,
+					);
+				}
 			}
 			return Reflect.construct(target, args, newTarget);
 		},

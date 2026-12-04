@@ -332,6 +332,17 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   ReadableStream.pipeTo() is not implemented.`
 - `HTMLRewriter` accepts selectors of any nesting depth. Workerd rejects a
   selector nested more than 256 levels deep.
+- `eval()` and `new Function()` work while a Worker handles an event. Workerd
+  allows them only while the Worker starts, and throws `EvalError: Code
+  generation from strings disallowed for this context` after.
+- `crypto.subtle` has Node.js's modern algorithms (ML-DSA, ML-KEM,
+  ChaCha20-Poly1305, SHA-3), its `raw-public`, `raw-private`, `raw-seed`, and
+  `raw-secret` key formats, and `SubtleCrypto.supports()`. Workerd refuses
+  them with `NotSupportedError` unless the `webcrypto_modern_algorithms` flag
+  is on.
+- `crypto.subtle.digest()` with `TurboSHAKE256` accepts any
+  `domainSeparation` from 1 to 127. Workerd supports only 31 and throws
+  `NotSupportedError` for the others.
 - These are not implemented: Cloudflare-specific outbound request metadata,
   some Cloudflare crypto algorithms, exact stream queuing semantics, exact
   timer delays, scheduling and resource-limit behavior, performance-entry

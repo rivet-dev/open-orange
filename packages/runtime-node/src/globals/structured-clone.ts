@@ -14,6 +14,7 @@ import { TextDecoder, TextEncoder } from "./encoding.js";
 import { Headers, Request, Response } from "./http.js";
 import { structuredClone as nodeStructuredClone } from "./native.js";
 import { nodeWebGlobals } from "./node-web.js";
+import { uncloneablePlatformObjectError } from "./platform-clone.js";
 import { streamCloneError } from "./stream-clone.js";
 
 export interface StructuredCloneOptions {
@@ -145,6 +146,8 @@ function cloneValue(value: unknown, transfer: ArrayBuffer[] | undefined): unknow
 	// their errors name their own class.
 	const streamError = streamCloneError(value, transfer);
 	if (streamError !== undefined) throw streamError;
+	const platformError = uncloneablePlatformObjectError(value);
+	if (platformError !== undefined) throw platformError;
 	if (value instanceof DOMException) return cloneDOMException(value, transfer);
 	if (transfer === undefined) {
 		return isNativeError(value) ? cloneError(value) : nodeStructuredClone(value);

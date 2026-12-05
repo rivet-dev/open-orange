@@ -416,6 +416,13 @@ function checkAesGcmIv(algorithm: MemberSnapshot): void {
 		// https://github.com/cloudflare/workerd/blob/b73ce3ae105c35bafaaad864095079524573a465/src/workerd/api/crypto/aes.c++#L211
 		throw new DOMException("AES-GCM IV must not be empty.", "OperationError");
 	}
+	// workerd reads a non-finite tagLength as 0, which is not a valid AES-GCM
+	// tag length. Node.js rejects it while it normalizes the algorithm.
+	// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/crypto/impl.h#L85-L106
+	const tagLength = algorithm.get("tagLength");
+	if (typeof tagLength === "number" && !Number.isFinite(tagLength)) {
+		throw new DOMException("Invalid AES-GCM tag length 0.", "OperationError");
+	}
 }
 
 function byteLengthOf(data: unknown): number | undefined {

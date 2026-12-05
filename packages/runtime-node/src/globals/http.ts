@@ -901,6 +901,36 @@ function responseFor(instance: Response): UndiciResponse {
 	return value;
 }
 
+// Without pedantic_wpt, workerd refuses only control characters in a
+// statusText, so it keeps characters above U+00FF that Undici refuses as a
+// ByteString. Orange keeps such a statusText for the getter and gives Undici,
+// and so the response it sends, an empty one, which sends the status's default
+// reason phrase.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/http.c%2B%2B#L989-L1013
+const wideStatusTexts = new WeakMap<Response, string>();
+
+function wideStatusText(statusText: unknown): string | undefined {
+	if (typeof statusText !== "string") return undefined;
+	for (let index = 0; index < statusText.length; index++) {
+		if (statusText.charCodeAt(index) > 0xff) {
+			validateStatusText(statusText);
+			return statusText;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The reason phrase to write on the wire for `response`: its statusText, with
+ * one above U+00FF sent as its UTF-8 bytes, as workerd sends it.
+ */
+export function wireStatusText(response: object): string {
+	const wide = response instanceof Response ? wideStatusTexts.get(response) : undefined;
+	if (wide !== undefined) return Buffer.from(wide, "utf8").toString("latin1");
+	const statusText: unknown = Reflect.get(response, "statusText");
+	return typeof statusText === "string" ? statusText : "";
+}
+
 function responseInit(init?: ResponseInit): UndiciResponseInit | undefined {
 	if (init === undefined) {
 		return undefined;
@@ -911,7 +941,7 @@ function responseInit(init?: ResponseInit): UndiciResponseInit | undefined {
 	return {
 		headers: headersToUndici(init.headers),
 		status: init.status,
-		statusText: init.statusText,
+		statusText: wideStatusText(init.statusText) === undefined ? init.statusText : "",
 	};
 }
 
@@ -1074,6 +1104,8 @@ export class Response implements Body {
 					responseInit(init),
 				),
 			);
+			const wide = wideStatusText(init?.statusText);
+			if (wide !== undefined) wideStatusTexts.set(this, wide);
 			this.webSocket = null;
 		}
 		if (manualBodyEncoding) manualBodyEncodings.add(this);
@@ -1102,6 +1134,8 @@ export class Response implements Body {
 			UndiciResponse.json(value, responseInit(init)),
 		);
 		setResponseCf(response, cloneCf(maybeInit?.cf));
+		const wide = wideStatusText(init?.statusText);
+		if (wide !== undefined) wideStatusTexts.set(response, wide);
 		if (manualBodyEncoding) manualBodyEncodings.add(response);
 		return response;
 	}
@@ -1115,6 +1149,8 @@ export class Response implements Body {
 		// Undici tees the body with Node.js's internal tee, which skips tee().
 		markTeed(body);
 		setResponseCf(clone, cloneCf(this.cf));
+		const wide = wideStatusTexts.get(this);
+		if (wide !== undefined) wideStatusTexts.set(clone, wide);
 		const urls = responseUrlLists.get(this);
 		if (urls !== undefined) responseUrlLists.set(clone, urls);
 		return clone;
@@ -1125,7 +1161,11 @@ export class Response implements Body {
 	}
 
 	get statusText(): string {
-		return webSocketResponses.get(this)?.statusText ?? responseFor(this).statusText;
+		return (
+			wideStatusTexts.get(this) ??
+			webSocketResponses.get(this)?.statusText ??
+			responseFor(this).statusText
+		);
 	}
 
 	get headers(): Headers {

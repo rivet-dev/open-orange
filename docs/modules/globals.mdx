@@ -319,10 +319,11 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
 - `node:url` exports Node.js's `URL` and `URLSearchParams` classes, not the
   globals. Its `URL` still accepts a global `URL` in `instanceof` and
   `url.format()`.
-- `structuredClone()` and `postMessage()` refuse a `URL` or `URLPattern` with
-  Node.js's `DataCloneError` message, not workerd's `Could not serialize
-  object of type "URL"`. They copy a `URLSearchParams` or its iterators as an
-  empty object, which workerd refuses.
+- `structuredClone()` and `postMessage()` do not run getters while they look
+  for a `URL`, `URLSearchParams`, `URLPattern`, or search-params iterator to
+  refuse, so one that only a getter returns is refused with Node.js's
+  `DataCloneError` message or, for `URLSearchParams`, copied as an empty
+  object. Workerd refuses each with `Could not serialize object of type`.
 - `ReadableStream`, `WritableStream`, and `TransformStream` accept a
   `highWaterMark` of `Infinity`. Workerd converts the `highWaterMark` to an
   integer and throws `TypeError` for `Infinity`.
@@ -340,6 +341,11 @@ The main module and the JavaScript modules differ; see [Deviations](#deviations)
   `raw-secret` key formats, and `SubtleCrypto.supports()`. Workerd refuses
   them with `NotSupportedError` unless the `webcrypto_modern_algorithms` flag
   is on.
+- `crypto.subtle` accepts a SHA-3 hash in HMAC, RSA-PSS, ECDSA, HKDF, and
+  PBKDF2, as Node.js does. Workerd allows SHA-3 only in `digest()` and throws
+  `NotSupportedError` for the others.
+- Timers and `scheduler.wait()` have no limit on how many are active at once.
+  Workerd throws `QuotaExceededError` past 10,000 active timeouts per event.
 - `crypto.subtle.digest()` with `TurboSHAKE256` accepts any
   `domainSeparation` from 1 to 127. Workerd supports only 31 and throws
   `NotSupportedError` for the others.

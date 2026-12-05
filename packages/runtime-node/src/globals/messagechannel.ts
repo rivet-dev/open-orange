@@ -12,6 +12,7 @@ import {
 } from "./global-scope.js";
 import { queueMicrotask, structuredClone } from "./native.js";
 import { NodeEventTarget } from "./node-web.js";
+import { uncloneablePlatformObjectError } from "./platform-clone.js";
 import { illegalInvocationMessage, markAsRuntimeClass, setNameAndLength } from "./runtime-class.js";
 
 // The init accepts MessagePort values from any declaration of the class, so
@@ -198,6 +199,8 @@ export class MessagePort extends NodeEventTarget {
 		}
 		// Serialized first, even with no live peer: a value that cannot be
 		// cloned throws whether or not anything would receive it.
+		const platformError = uncloneablePlatformObjectError(data);
+		if (platformError !== undefined) throw platformError;
 		const cloned = structuredClone(data);
 		const other = this.#other;
 		if (other !== undefined) other.#deliver(cloned);

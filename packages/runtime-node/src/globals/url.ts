@@ -553,6 +553,7 @@ export type URLSearchParamsInit =
 
 let createLinkedSearchParams: (state: SearchParamsState) => URLSearchParamsImpl;
 let searchParamsStateOf: (value: unknown) => SearchParamsState;
+let isSearchParams: (value: unknown) => boolean;
 
 // Exported so that declarations of the globals can name it.
 export class URLSearchParamsImpl {
@@ -568,6 +569,7 @@ export class URLSearchParamsImpl {
 			if (isObject(value) && #state in value) return value.#state;
 			throw illegalInvocation();
 		};
+		isSearchParams = (value) => isObject(value) && #state in value;
 	}
 
 	constructor(init?: URLSearchParamsInit) {
@@ -771,6 +773,21 @@ const EntryIterator = iteratorClass<[key: string, value: string]>("EntryIterator
 ]);
 const KeyIterator = iteratorClass("KeyIterator", (list, index) => list[index]);
 const ValueIterator = iteratorClass("ValueIterator", (list, index) => list[index + 1]);
+
+// The type name that workerd's serializer reports for a URL, URLSearchParams
+// or search params iterator, which it cannot serialize; undefined for any
+// other value. A subclass instance reports its own class.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/tests/url/serialization.js#L5-L33
+export function uncloneableUrlTypeName(value: unknown): string | undefined {
+	if (!isObject(value)) return undefined;
+	if (value instanceof EntryIterator) return "EntryIterator";
+	if (value instanceof KeyIterator) return "KeyIterator";
+	if (value instanceof ValueIterator) return "ValueIterator";
+	if (!isURL(value) && !isSearchParams(value)) return undefined;
+	const constructor: unknown = ReflectGet(value, "constructor");
+	if (typeof constructor === "function" && constructor.name !== "") return constructor.name;
+	return isURL(value) ? "URL" : "URLSearchParams";
+}
 
 function iterableIterator<Value>(iterator: { next(): IteratorResult<Value, undefined> }): IterableIterator<Value> {
 	// SAFETY: each iterator prototype inherits %IteratorPrototype%, whose

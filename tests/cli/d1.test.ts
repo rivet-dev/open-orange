@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { isRecord, startOrangeDev, stopProjectEngines } from "../harness/orange-dev.js";
+import { isRecord, startOrangeDev, stopProjectEngines, waitFor } from "../harness/orange-dev.js";
 
 // Drives `orange d1` commands and `orange dev` as real processes against one
 // project, so the database the commands write is the one the Worker reads.
@@ -54,7 +54,7 @@ async function queryIn(projectRoot: string, sql: string): Promise<unknown[]> {
 	return parsed.map((entry: unknown) => (isRecord(entry) ? entry.results : undefined));
 }
 
-async function createProject(prefix: string): Promise<string> {
+async function createProject(prefix: string, crons?: readonly string[]): Promise<string> {
 	const projectRoot = await mkdtemp(join(tmpdir(), prefix));
 	await mkdir(join(projectRoot, "db", "migrations"), { recursive: true });
 	await writeFile(
@@ -72,11 +72,51 @@ async function createProject(prefix: string): Promise<string> {
 			],
 			main: "./worker.js",
 			name: "d1-e2e",
+			...(crons === undefined ? {} : { triggers: { crons } }),
 		}),
 	);
 	await writeFile(join(projectRoot, "worker.js"), worker);
 	return projectRoot;
 }
+
+it("keeps the Worker's cron running after a local D1 command", { timeout: 150_000 }, async () => {
+	const projectRoot = await createProject("open-orange-d1-cron-", ["* * * * *"]);
+	try {
+		await writeFile(join(projectRoot, "worker.js"), `export default {
+			async scheduled(event, env) {
+				await env.DB.prepare("INSERT INTO ticks (time) VALUES (?)").bind(event.scheduledTime).run();
+			},
+			async fetch(_request, env) {
+				const row = await env.DB.prepare("SELECT MAX(time) AS last FROM ticks").first();
+				return Response.json(row.last);
+			},
+		};
+`);
+		await queryIn(projectRoot, "CREATE TABLE ticks (time INTEGER NOT NULL)");
+		const server = await startOrangeDev(projectRoot, "wrangler.json");
+		try {
+			await queryIn(projectRoot, "SELECT COUNT(*) FROM ticks");
+			const queriedAt = Date.now();
+			const nextMinute = (Math.floor(queriedAt / 60_000) + 1) * 60_000;
+			await waitFor(
+				"a cron tick after the D1 command",
+				async () => {
+					if (Date.now() < nextMinute) return false;
+					const response = await fetch(server.origin);
+					assert.equal(response.status, 200, server.output());
+					const tick: unknown = await response.json();
+					return typeof tick === "number" && tick >= nextMinute;
+				},
+				80_000,
+			);
+		} finally {
+			await server.close();
+		}
+	} finally {
+		await stopProjectEngines(projectRoot);
+		await rm(projectRoot, { force: true, recursive: true });
+	}
+});
 
 describe("orange d1 against the local database", () => {
 	let projectRoot = "";

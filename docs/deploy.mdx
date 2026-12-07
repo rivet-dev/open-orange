@@ -135,7 +135,8 @@ The Rivet Engine schedules your Durable Objects onto your nodes and routes
 requests to them. Deploy it once with
 [Rivet's self-hosting guide](https://rivet.dev/docs/deploy/self-host/control-plane/),
 which covers Kubernetes, AWS ECS, Docker Compose, VMs, Hetzner, Railway, and
-Render.
+Render. Use Rivet Engine 3.1.2 or later: on an older Engine, a call refused at
+a node that is shutting down can run twice when Orange sends it again.
 
 Then create the `default` node pool, as in
 [Rivet's node guide](https://rivet.dev/docs/deploy/self-host/nodes/). The

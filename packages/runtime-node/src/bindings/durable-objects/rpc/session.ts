@@ -1,6 +1,7 @@
+import { startOutboundWork } from "../../../internal/outbound-work.js";
 import type { RivetWebSocket } from "../../../internal/rivetkit.js";
 import {
-	openCapnWebWebSocketClientSession,
+	openCapnWebWebSocketClientSessionWithStats,
 	type CapnWebStub,
 } from "./capnweb.js";
 import {
@@ -64,12 +65,27 @@ export class DurableObjectRpcSessionTarget extends DurableObjectRpcTarget {
 	}
 }
 
+// The session outlives dispose() while the object still holds a stub that this side passed it, such
+// as an RpcTarget argument that it kept with dup(). workerd keeps such a capability usable until the
+// callee releases it or its context ends.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/tests/js-rpc-test.js#L1339-L1364
 export class DurableObjectRpcWebSocketClient {
+	readonly #closed = Promise.withResolvers<void>();
+	readonly #endWork: (() => void) | undefined;
 	readonly #session: CapnWebStub;
+	readonly #stats: () => { exports: number; imports: number };
 	#disposed = false;
+	#isClosed = false;
 
 	constructor(webSocket: RivetWebSocket) {
-		this.#session = openCapnWebWebSocketClientSession(webSocket);
+		const opened = openCapnWebWebSocketClientSessionWithStats(webSocket, () =>
+			this.#closeIfUnreferenced(),
+		);
+		this.#session = opened.main;
+		this.#stats = opened.stats;
+		// The object can call the stubs it holds until the session closes, so the caller stays awake.
+		this.#endWork = startOutboundWork("rpc-session");
+		this.#session.onRpcBroken(() => this.close());
 	}
 
 	async exchange(value: unknown): Promise<unknown> {
@@ -89,10 +105,30 @@ export class DurableObjectRpcWebSocketClient {
 		);
 	}
 
-	dispose(): void {
-		if (this.#disposed) return;
+	/** Closes the session once the object holds no stub that this side passed it. Resolves on close. */
+	dispose(): Promise<void> {
 		this.#disposed = true;
-		this.#session[Symbol.dispose]();
+		this.#closeIfUnreferenced();
+		return this.#closed.promise;
+	}
+
+	/** Closes the session now, whatever the object still holds. */
+	close(): void {
+		this.#disposed = true;
+		if (this.#isClosed) return;
+		this.#isClosed = true;
+		try {
+			this.#endWork?.();
+			this.#session[Symbol.dispose]();
+		} finally {
+			this.#closed.resolve();
+		}
+	}
+
+	#closeIfUnreferenced(): void {
+		// Export 0 is this side's main object, which the session holds until it closes. Every other
+		// export is a stub that this side passed, or a call from the object still in progress.
+		if (this.#disposed && this.#stats().exports <= 1) this.close();
 	}
 
 	#requireOpen(): void {
@@ -183,7 +219,7 @@ async function openSessionResult(
 				if (disposed) return;
 				disposed = true;
 				try {
-					client.dispose();
+					await client.dispose();
 				} finally {
 					await opened.release();
 				}
@@ -194,7 +230,7 @@ async function openSessionResult(
 	} catch (error) {
 		removeAbortListener();
 		try {
-			client.dispose();
+			client.close();
 		} finally {
 			try {
 				await opened.release();

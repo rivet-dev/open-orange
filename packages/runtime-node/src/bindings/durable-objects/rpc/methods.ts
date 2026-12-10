@@ -10,6 +10,7 @@ import {
 	type RivetActorHandle,
 } from "../../../internal/rivetkit.js";
 import { extendsDurableObject } from "../../../modules/cloudflare-workers/durable-object.js";
+import { activeTraceParent, runWithTraceParent } from "../../../modules/cloudflare-workers/tracing.js";
 import { fetchAdmittedDurableObjectCall } from "../admission.js";
 import { durableObjectPrivateRoutes } from "../routes.js";
 import { sendDurableObjectRpcAction } from "./action.js";
@@ -55,6 +56,8 @@ interface DurableObjectMethodCall {
 	readonly methodName: string;
 	readonly operation: "call" | "get";
 	readonly order: DurableObjectStubOrder;
+	/** The caller's active span, so the spans that the method starts join the caller's trace. */
+	readonly traceParent?: string;
 }
 
 function requireMethodCall(value: unknown): DurableObjectMethodCall {
@@ -77,7 +80,8 @@ function requireMethodCall(value: unknown): DurableObjectMethodCall {
 	if (isDurableObjectReservedRpcMethod(methodName)) {
 		throw new TypeError(`Durable Object method ${methodName} is reserved`);
 	}
-	return { args, methodName, operation, order };
+	const traceParent: unknown = Reflect.get(value, "traceParent");
+	return { args, methodName, operation, order, ...(typeof traceParent === "string" ? { traceParent } : {}) };
 }
 
 // Orange's compatibility profile leaves `js_rpc` off, so a class that does not
@@ -142,14 +146,16 @@ export function createDurableObjectMethodHandler(
 						throw new TypeError(`"${call.methodName}" is not a function.`);
 					}
 					// With no tail consumer, the call has nothing to trace.
-					if (!tailTracing()) return Reflect.apply(member, generation.instance, [...call.args]);
+					const invoke = (): unknown =>
+						runWithTraceParent(call.traceParent, () => Reflect.apply(member, generation.instance, [...call.args]));
+					if (!tailTracing()) return invoke();
 					// Each call is its own traced event. As for a Worker's RPC call, an error the
 					// method throws goes back to the caller and is not an exception of the event.
 					const trace = {};
 					startEventTrace(trace, { rpcMethod: call.methodName, type: "jsrpc" }, generation.className);
 					let result: unknown;
 					try {
-						result = Reflect.apply(member, generation.instance, [...call.args]);
+						result = invoke();
 					} catch (error: unknown) {
 						finishEventTrace(trace);
 						throw error;
@@ -231,8 +237,16 @@ export function createDurableObjectStubRpcProperty(
 		args: readonly unknown[],
 		operation: "call" | "get",
 	): object => {
+		const traceParent = activeTraceParent();
 		const started = lifecycle.startPrepared(
-			(order) => encodeRpcValue({ args: [...args], methodName, operation, order }),
+			(order) =>
+				encodeRpcValue({
+					args: [...args],
+					methodName,
+					operation,
+					order,
+					...(traceParent === undefined ? {} : { traceParent }),
+				}),
 			(call, signal) =>
 				startDurableObjectStubOperation(handle(), call, signal, durableObjectId),
 		);

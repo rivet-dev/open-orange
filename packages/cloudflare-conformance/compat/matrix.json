@@ -3205,13 +3205,18 @@
 			"name": "ctx.tracing",
 			"status": "partial",
 			"cloudflare": "The user tracing API. enterSpan() is a no-op outside a traced request.",
-			"orange": "ctx.tracing is a no-op tracer. Callbacks run with a span whose isTraced is false, and errors propagate.",
-			"notes": "No spans are recorded. DurableObjectState has no tracing, as in workerd.",
+			"orange": "With an OTLP endpoint set, spans are OpenTelemetry spans exported by an SDK that the runtime starts, and Durable Object calls carry the caller's span. Without one, ctx.tracing is a no-op tracer whose spans have isTraced false.",
+			"notes": "The event's own span is untraced. recordException() keeps only the exception's type. DurableObjectState has no tracing, as in workerd.",
 			"evidence": [
 				{
 					"kind": "code",
 					"path": "packages/runtime-node/src/modules/cloudflare-workers/tracing.ts",
-					"lines": "1-78"
+					"lines": "1-363"
+				},
+				{
+					"kind": "code",
+					"path": "packages/runtime-node/src/internal/opentelemetry.ts",
+					"lines": "1-34"
 				},
 				{
 					"kind": "code",

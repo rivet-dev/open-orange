@@ -17,6 +17,12 @@ importers:
       '@cloudflare/workers-utils':
         specifier: 0.59.0
         version: 0.59.0
+      '@opentelemetry/api':
+        specifier: 1.9.1
+        version: 1.9.1
+      '@opentelemetry/sdk-node':
+        specifier: 0.222.0
+        version: 0.222.0(@opentelemetry/api@1.9.1)
       '@rivet-dev/agentos':
         specifier: 0.5.0-rc.6
         version: 0.5.0-rc.6(@cloudflare/workers-types@5.20261129.1)(better-sqlite3@12.11.1)(ws@8.21.0)
@@ -211,6 +217,12 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1153.0
         version: 3.1153.0
+      '@opentelemetry/api':
+        specifier: 1.9.1
+        version: 1.9.1
+      '@opentelemetry/sdk-node':
+        specifier: 0.222.0
+        version: 0.222.0(@opentelemetry/api@1.9.1)
       '@rivet-dev/agentos':
         specifier: 0.5.0-rc.6
         version: 0.5.0-rc.6(@cloudflare/workers-types@5.20261129.1)(better-sqlite3@12.11.1)(ws@8.21.0)

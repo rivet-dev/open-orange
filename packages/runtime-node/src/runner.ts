@@ -141,6 +141,7 @@ import { runRuntimeCloseHooks } from "./internal/close-hooks.js";
 import { takeRivetCredentials } from "./internal/rivet-credentials.js";
 import { workerFetchDispatcher } from "./internal/worker-fetch-dispatcher.js";
 import { metricsPortFromEnvironment, startMetricsServer } from "./internal/metrics-server.js";
+import { startOpenTelemetry } from "./internal/opentelemetry.js";
 import { publishWorkerVarSettings, runtimeSettings } from "./internal/runtime-settings.js";
 
 const cronsSetting = "ORANGE_CRONS";
@@ -824,6 +825,8 @@ export async function startRuntime(
 	workerFetchDispatcher();
 	setRequestSignalPassthrough(message.requestSignalPassthrough === true);
 	if (message.noTemporal === true) removeTemporal();
+	// Rivet asks for the SDK to start before the RivetKit registry.
+	const openTelemetry = await startOpenTelemetry();
 	const sessionWorkers = new SessionWorkers(message.session);
 	const cronKeyScope = cronActorKeyScope(message.session);
 	// In a shared pool, a fixed-name internal actor carries the name of the Worker that hosts it.
@@ -1499,6 +1502,8 @@ export async function startRuntime(
 					closeRegistry(),
 					hooksClose,
 				]);
+				// The spans of the last requests and of the actors' stops go out before the process exits.
+				await openTelemetry?.shutdown();
 				await rm(bundleRoot, { force: true, recursive: true });
 				send({ reason, type: "stopped" });
 			})();

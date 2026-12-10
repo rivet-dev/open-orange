@@ -33,8 +33,9 @@ async function withDev(
 	projectDirectory: string,
 	exercise: (dev: RunningOrangeDev) => Promise<void>,
 	configFiles?: readonly string[],
+	environment?: NodeJS.ProcessEnv,
 ): Promise<void> {
-	const dev = await startOrangeDev(projectDirectory, configFiles);
+	const dev = await startOrangeDev(projectDirectory, configFiles, environment === undefined ? {} : { environment });
 	try {
 		await exercise(dev);
 	} catch (error) {
@@ -210,10 +211,11 @@ const scenarios: Record<string, (projectDirectory: string) => Promise<void>> = {
 			assert.equal((await fetch(article, { method: "POST" })).headers.get("cf-cache-status"), "BYPASS");
 		});
 
-		// With ORANGE_CACHE=off the Cache API stores nothing, as on workers.dev.
-		process.env.ORANGE_CACHE = "off";
-		try {
-			await withDev(projectDirectory, async ({ origin }) => {
+		// With ORANGE_CACHE=off the Cache API stores nothing, as on workers.dev. The setting goes to
+		// this orange dev only, because the other examples run at the same time.
+		await withDev(
+			projectDirectory,
+			async ({ origin }) => {
 				await (await get(`${origin}/articles/b`)).response.text();
 				const again = await get(`${origin}/articles/b`);
 				assert.equal(again.status, "MISS");
@@ -221,10 +223,10 @@ const scenarios: Record<string, (projectDirectory: string) => Promise<void>> = {
 				assert.deepEqual(await expectJson(await post(`${origin}/purge`, { path: "/articles/b" })), {
 					deleted: false,
 				});
-			});
-		} finally {
-			delete process.env.ORANGE_CACHE;
-		}
+			},
+			undefined,
+			{ ORANGE_CACHE: "off" },
+		);
 	},
 
 	async "chat-hibernation"(projectDirectory) {
@@ -1358,9 +1360,11 @@ const scenarios: Record<string, (projectDirectory: string) => Promise<void>> = {
 	},
 };
 
+// Each example runs in its own copy with its own Engine, so a few run at once. More would starve a
+// CI host that runs other jobs beside this one.
 test(
 	"runs every example and example fixture through orange dev",
-	{ timeout: 300_000 },
+	{ concurrency: 4, timeout: 300_000 },
 	async (context) => {
 		const directories = new Map<string, string>();
 		for (const parent of exampleParents) {
@@ -1374,18 +1378,20 @@ test(
 			"Every example must have exactly one scenario",
 		);
 
-		for (const [name, directory] of [...directories].sort(([a], [b]) => a.localeCompare(b))) {
-			await context.test(name, async () => {
-				const scenario = scenarios[name];
-				assert.ok(scenario);
-				// Run a copy so the example's local state never lands in the repository.
-				const project = await copyProject(directory);
-				try {
-					await scenario(project.directory);
-				} finally {
-					await project.dispose();
-				}
-			});
-		}
+		await Promise.all(
+			[...directories].sort(([a], [b]) => a.localeCompare(b)).map(([name, directory]) =>
+				context.test(name, async () => {
+					const scenario = scenarios[name];
+					assert.ok(scenario);
+					// Run a copy so the example's local state never lands in the repository.
+					const project = await copyProject(directory);
+					try {
+						await scenario(project.directory);
+					} finally {
+						await project.dispose();
+					}
+				}),
+			),
+		);
 	},
 );

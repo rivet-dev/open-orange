@@ -49,6 +49,19 @@ jobs:
       - run: pnpm lint:tests
       - name: Check the published package contents
         run: npm pack --dry-run
+      # Reports only; the API check's own step above gates the PR. The pipboy job turns the pipboy-*
+      # artifacts into the PR comment. Artifact names carry the attempt, so a rerun keeps both, and
+      # the pipboy job compares them.
+      - name: Report the API surface
+        if: ${{ !cancelled() }}
+        run: pnpm --silent pipboy api --out "$RUNNER_TEMP/pipboy/api-$GITHUB_RUN_ATTEMPT.json"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pipboy-api-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pipboy/
+          if-no-files-found: ignore
+          retention-days: 30
 
   e2e:
     name: e2e / ${{ matrix.area }}
@@ -75,9 +88,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Incus runner slots share /tmp under different Unix users, so a fixed /tmp/open-orange
       # left by another slot is not writable. Keep temp files in this job's own directory.
-      - run: pnpm test:e2e 'tests/${{ matrix.area }}/*.test.ts'
+      # The second reporter writes the per-file timings and failures for the pipboy job.
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pipboy"
+          pnpm test:e2e --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./scripts/pipboy/node-test-reporter.ts \
+            --test-reporter-destination="$RUNNER_TEMP/pipboy/tests-$PIPBOY_AREA-$GITHUB_RUN_ATTEMPT.json" \
+            "tests/$PIPBOY_AREA/*.test.ts"
         env:
           TMPDIR: ${{ runner.temp }}
+          PIPBOY_AREA: ${{ matrix.area }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pipboy-tests-${{ matrix.area }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pipboy/
+          if-no-files-found: ignore
+          retention-days: 30
 
   workerd-parity:
     name: workerd parity
@@ -102,4 +129,29 @@ jobs:
           path: packages/cloudflare-conformance/.upstream/cache
           key: workerd-tests-${{ hashFiles('packages/cloudflare-conformance/upstream.json') }}
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter ./packages/cloudflare-conformance upstream --filter 'synthetic--' --jobs 8 --baseline results/latest.json
+      - run: pnpm --filter ./packages/cloudflare-conformance upstream --filter 'synthetic--' --jobs 8 --baseline results/latest.json --out "$RUNNER_TEMP/parity"
+      - name: Report the workerd parity score
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm --silent pipboy conformance --run "$RUNNER_TEMP/parity" \
+            --baseline packages/cloudflare-conformance/results/latest.json \
+            --out "$RUNNER_TEMP/pipboy/conformance-$GITHUB_RUN_ATTEMPT.json"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pipboy-conformance-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pipboy/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # One comment per PR and the run summary, from the other jobs' reports. See scripts/pipboy/README.md.
+  pipboy:
+    name: pipboy
+    needs: [checks, e2e, workerd-parity]
+    # Not always(): a run cancelled by a newer push must not post its partial results.
+    if: ${{ !cancelled() }}
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    uses: $/.github/workflows/pipboy.yml

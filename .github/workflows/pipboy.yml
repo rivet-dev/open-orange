@@ -1,0 +1,55 @@
+# Pip-Boy: one PR comment with CI's e2e timings, failing and flaky tests, API surface, and workerd
+# parity. ci.yaml calls this as its last job, so it runs inside the ci run, with that run's event,
+# and reads the reports the other jobs uploaded as pipboy-* artifacts. It builds and runs no
+# PR code beyond what ci already runs, and reads the artifacts as data: schema-checked and
+# size-capped. Pushes to main store a baseline that later PRs compare with. Spec and tooling:
+# scripts/pipboy.
+name: pipboy
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  report:
+    name: report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # this run's job timings and report artifacts, and main's baselines
+      contents: read # check out the repository
+      pull-requests: write # the one Pip-Boy comment
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      # No pnpm cache: a cache written by a PR run must not reach a job with a write token.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      # No lifecycle scripts: the root prepare script builds the package, which this job does not need.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: pipboy-*
+          path: ${{ runner.temp }}/pipboy
+          merge-multiple: true
+      - name: Write the comment and run summary
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          # Empty for pushes and fork PRs: a fork PR's token cannot comment, so they get the run summary only.
+          PR_NUMBER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number || '' }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm --silent pipboy report --reports "$RUNNER_TEMP/pipboy" --baseline-out "$RUNNER_TEMP/baseline/baseline.json"
+      - name: Store the baseline for later PRs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci-baseline-${{ github.run_id }}
+          path: ${{ runner.temp }}/baseline/baseline.json
+          overwrite: true
+          retention-days: 90

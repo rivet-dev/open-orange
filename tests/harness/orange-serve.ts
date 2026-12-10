@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { freePort } from "./free-port.js";
+import { timeoutReport } from "./host-report.js";
 import { repositoryRoot, startupSafetyTimeoutMs, withDeadline } from "./orange-dev.js";
 
 // The Engine binary that the pinned RivetKit spawns for `orange dev`. It is a
@@ -134,7 +135,7 @@ async function startEngineOnce(
 			if (Date.now() > deadline) {
 				const failure = report();
 				await stop();
-				assert.fail(`rivet-engine never became ready:\n${failure}`);
+				assert.fail(`rivet-engine never became ready in ${startupSafetyTimeoutMs}ms\n${timeoutReport(failure)}`);
 			}
 			await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
 		}
@@ -199,6 +200,12 @@ export async function startServe(
 		});
 		serve.child.once("exit", () => rejectReady(new Error(`orange serve exited:\n${serve.output()}`)));
 	});
-	await withDeadline(ready, "orange serve readiness", startupSafetyTimeoutMs);
+	try {
+		await withDeadline(ready, "orange serve readiness", startupSafetyTimeoutMs, serve.output);
+	} catch (error) {
+		// A serve that hangs at startup would otherwise keep the test process alive.
+		if (serve.child.exitCode === null && serve.child.signalCode === null) serve.child.kill("SIGKILL");
+		throw error;
+	}
 	return serve;
 }

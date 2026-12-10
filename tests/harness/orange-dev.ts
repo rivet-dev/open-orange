@@ -8,6 +8,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 export const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
+
+/**
+ * How long a harness waits for a process it started to become ready. A start ends at the process's
+ * ready signal or at its exit, whichever comes first, so this only catches a start that hangs. CI
+ * hosts run several jobs at once, and a start can take many times longer there than on an idle host.
+ */
+export const startupSafetyTimeoutMs = 120_000;
 const cliEntrypoint = join(repositoryRoot, "src", "bin.ts");
 
 type SocketListener = (...parameters: unknown[]) => void;
@@ -284,8 +291,8 @@ export async function startOrangeDev(
 		for (const waiter of outputWaiters) waiter();
 	});
 	const timeout = setTimeout(() => {
-		readiness.reject(new Error(`orange dev readiness timed out:\n${output()}`));
-	}, 60_000);
+		readiness.reject(new Error(`orange dev readiness timed out after ${startupSafetyTimeoutMs}ms:\n${output()}`));
+	}, startupSafetyTimeoutMs);
 	child.once("exit", (code, signal) => {
 		readiness.reject(
 			new Error(

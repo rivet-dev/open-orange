@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { bundleWorker } from "../../src/build/bundle-worker.js";
 import { runtimeModuleRewrites } from "../../src/build/rewrite-module-imports.js";
-import { spawnRuntime } from "../../src/runtime/spawn.js";
+import { spawnTestRuntime } from "../harness/runtime.js";
 
 const workerEntrypoint = new URL(
 	"../../src/build/fixtures/node-fs-worker.ts",
@@ -20,7 +20,7 @@ async function startWorker(directory: string) {
 		moduleRewrites: runtimeModuleRewrites(),
 		outputPath: join(directory, "build", "worker.mjs"),
 	});
-	return spawnRuntime({
+	return spawnTestRuntime({
 		bindingConfigurations: [],
 		builtAt: new Date("2026-09-04T12:00:00.000Z"),
 		bundlePath: bundle.outputPath,
@@ -39,7 +39,7 @@ test("node:fs serves the Worker read-only at /bundle and the host disk outside /
 	const cache = fileURLToPath(new URL("../../node_modules/.cache/", import.meta.url));
 	await mkdir(cache, { recursive: true });
 	const directory = await mkdtemp(join(cache, "open-orange-node-fs-"));
-	let runtime: Awaited<ReturnType<typeof spawnRuntime>> | undefined;
+	let runtime: Awaited<ReturnType<typeof spawnTestRuntime>> | undefined;
 	try {
 		runtime = await startWorker(directory);
 		const origin = `http://127.0.0.1:${runtime.port}`;

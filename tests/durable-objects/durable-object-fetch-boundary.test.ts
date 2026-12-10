@@ -7,7 +7,8 @@ import test from "node:test";
 
 import { bundleWorker } from "../../src/build/bundle-worker.js";
 import { runtimeModuleRewrites } from "../../src/build/rewrite-module-imports.js";
-import { type RuntimeProcess, spawnRuntime } from "../../src/runtime/spawn.js";
+import type { RuntimeProcess } from "../../src/runtime/spawn.js";
+import { spawnTestRuntime } from "../harness/runtime.js";
 import { isRecord, stopEngineFromRuntimeFile } from "../harness/orange-dev.js";
 
 const workerEntrypoint = new URL(
@@ -61,7 +62,7 @@ async function withRuntime(
 			moduleRewrites: runtimeModuleRewrites(),
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-10-20T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,
@@ -77,7 +78,6 @@ async function withRuntime(
 			projectRoot: directory,
 			rivetNamespace: "default",
 			rivetStoragePath,
-			startupTimeoutMs: 30_000,
 		});
 		await run(`http://127.0.0.1:${runtime.port}`);
 	} finally {

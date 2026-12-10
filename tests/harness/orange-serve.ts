@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { freePort } from "./free-port.js";
-import { repositoryRoot, withDeadline } from "./orange-dev.js";
+import { repositoryRoot, startupSafetyTimeoutMs, withDeadline } from "./orange-dev.js";
 
 // The Engine binary that the pinned RivetKit spawns for `orange dev`. It is a
 // RivetKit dependency, not a root one, so it resolves from RivetKit's package.
@@ -124,7 +124,7 @@ async function startEngineOnce(
 	// The Engine answers before its storage partition is placed, so readiness is an API
 	// call that reads storage. Nothing signals it, so the test polls.
 	const ready = async (): Promise<boolean> => {
-		const deadline = Date.now() + 60_000;
+		const deadline = Date.now() + startupSafetyTimeoutMs;
 		for (;;) {
 			if (child.exitCode !== null || child.signalCode !== null) return false;
 			const response = await fetch(`http://127.0.0.1:${guardPort}/actors/names?namespace=default`, {
@@ -199,6 +199,6 @@ export async function startServe(
 		});
 		serve.child.once("exit", () => rejectReady(new Error(`orange serve exited:\n${serve.output()}`)));
 	});
-	await withDeadline(ready, "orange serve readiness", 60_000);
+	await withDeadline(ready, "orange serve readiness", startupSafetyTimeoutMs);
 	return serve;
 }

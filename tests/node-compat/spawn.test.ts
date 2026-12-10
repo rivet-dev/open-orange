@@ -7,7 +7,7 @@ import test from "node:test";
 
 import type { RuntimeDiagnosticMessage } from "../../packages/runtime-node/src/process-protocol.js";
 import { bundleWorker } from "../../src/build/bundle-worker.js";
-import { spawnRuntime } from "../../src/runtime/spawn.js";
+import { spawnTestRuntime } from "../harness/runtime.js";
 
 const workerEntrypoint = new URL(
 	"../../src/build/fixtures/basic-worker.ts",
@@ -16,13 +16,13 @@ const workerEntrypoint = new URL(
 
 test("runs a Worker in a dedicated HTTP-owning child process", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-runtime-"));
-	let runtime: Awaited<ReturnType<typeof spawnRuntime>> | undefined;
+	let runtime: Awaited<ReturnType<typeof spawnTestRuntime>> | undefined;
 	try {
 		const bundle = await bundleWorker({
 			entrypoint: workerEntrypoint,
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,
@@ -53,13 +53,13 @@ test("runs a Worker in a dedicated HTTP-owning child process", async () => {
 
 test("streams request and response bodies across the runtime process", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-runtime-"));
-	let runtime: Awaited<ReturnType<typeof spawnRuntime>> | undefined;
+	let runtime: Awaited<ReturnType<typeof spawnTestRuntime>> | undefined;
 	try {
 		const bundle = await bundleWorker({
 			entrypoint: workerEntrypoint,
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,
@@ -116,14 +116,14 @@ test("streams request and response bodies across the runtime process", async () 
 
 test("reports request and background errors to the parent", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-runtime-"));
-	let runtime: Awaited<ReturnType<typeof spawnRuntime>> | undefined;
+	let runtime: Awaited<ReturnType<typeof spawnTestRuntime>> | undefined;
 	let nextDiagnostic = Promise.withResolvers<RuntimeDiagnosticMessage>();
 	try {
 		const bundle = await bundleWorker({
 			entrypoint: workerEntrypoint,
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,
@@ -205,13 +205,13 @@ test("reports request and background errors to the parent", async () => {
 
 test("reports signal-driven shutdown", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-runtime-"));
-	let runtime: Awaited<ReturnType<typeof spawnRuntime>> | undefined;
+	let runtime: Awaited<ReturnType<typeof spawnTestRuntime>> | undefined;
 	try {
 		const bundle = await bundleWorker({
 			entrypoint: workerEntrypoint,
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,
@@ -238,7 +238,7 @@ test("reports signal-driven shutdown", async () => {
 
 test("reports startup failures before readiness", async () => {
 	await assert.rejects(
-		spawnRuntime({
+		spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: "/definitely/missing/open-orange-worker.mjs",

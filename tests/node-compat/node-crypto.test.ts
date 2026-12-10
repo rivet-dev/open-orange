@@ -7,7 +7,7 @@ import test from "node:test";
 import { bundleWorker } from "../../src/build/bundle-worker.js";
 import { runtimeModuleRewrites } from "../../src/build/rewrite-module-imports.js";
 import { isRecord } from "../../src/unknown-values.js";
-import { spawnRuntime } from "../../src/runtime/spawn.js";
+import { spawnTestRuntime } from "../harness/runtime.js";
 
 const workerEntrypoint = new URL(
 	"../../src/build/fixtures/node-crypto-worker.ts",
@@ -16,14 +16,14 @@ const workerEntrypoint = new URL(
 
 test("node:crypto encrypts with KeyObjects made from JWKs and CryptoKeys, as jose does", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-node-crypto-"));
-	let runtime: Awaited<ReturnType<typeof spawnRuntime>> | undefined;
+	let runtime: Awaited<ReturnType<typeof spawnTestRuntime>> | undefined;
 	try {
 		const bundle = await bundleWorker({
 			entrypoint: workerEntrypoint,
 			moduleRewrites: runtimeModuleRewrites(),
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,

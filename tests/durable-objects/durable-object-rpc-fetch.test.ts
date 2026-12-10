@@ -6,7 +6,8 @@ import test from "node:test";
 
 import { bundleWorker } from "../../src/build/bundle-worker.js";
 import { runtimeModuleRewrites } from "../../src/build/rewrite-module-imports.js";
-import { type RuntimeProcess, spawnRuntime } from "../../src/runtime/spawn.js";
+import type { RuntimeProcess } from "../../src/runtime/spawn.js";
+import { spawnTestRuntime } from "../harness/runtime.js";
 import { isRecord, stopEngineFromRuntimeFile, waitFor } from "../harness/orange-dev.js";
 
 const workerEntrypoint = new URL(
@@ -118,7 +119,7 @@ test("runs Durable Object RPC and fetch through the Worker binding and Rivet act
 			outputPath: join(directory, "worker.mjs"),
 		});
 		const startFixtureRuntime = (): Promise<RuntimeProcess> =>
-			spawnRuntime({
+			spawnTestRuntime({
 				bindingConfigurations: [],
 				builtAt: new Date("2026-09-04T12:00:00.000Z"),
 				bundlePath: bundle.outputPath,
@@ -151,7 +152,6 @@ test("runs Durable Object RPC and fetch through the Worker binding and Rivet act
 				projectRoot: directory,
 				rivetNamespace: "default",
 				rivetStoragePath,
-				startupTimeoutMs: 30_000,
 			});
 		runtime = await startFixtureRuntime();
 		let origin = `http://127.0.0.1:${runtime.port}`;
@@ -507,7 +507,7 @@ test("serves the first Durable Object request after a killed runtime restarts", 
 			outputPath: join(directory, "worker.mjs"),
 		});
 		const startFixtureRuntime = (): Promise<RuntimeProcess> =>
-			spawnRuntime({
+			spawnTestRuntime({
 				bindingConfigurations: [],
 				builtAt: new Date("2026-09-04T12:00:00.000Z"),
 				bundlePath: bundle.outputPath,
@@ -540,7 +540,6 @@ test("serves the first Durable Object request after a killed runtime restarts", 
 				projectRoot: directory,
 				rivetNamespace: "default",
 				rivetStoragePath,
-				startupTimeoutMs: 30_000,
 			});
 		const killed = await startFixtureRuntime();
 		runtime = killed;

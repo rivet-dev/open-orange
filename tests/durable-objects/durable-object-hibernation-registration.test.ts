@@ -10,7 +10,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readWorkerdMetadata } from "../../packages/cloudflare-conformance/src/runners/workerd.js";
 import { bundleWorker } from "../../src/build/bundle-worker.js";
 import { runtimeModuleRewrites } from "../../src/build/rewrite-module-imports.js";
-import { type RuntimeProcess, spawnRuntime } from "../../src/runtime/spawn.js";
+import type { RuntimeProcess } from "../../src/runtime/spawn.js";
+import { spawnTestRuntime } from "../harness/runtime.js";
 import {
 	collectMessages,
 	isRecord,
@@ -248,7 +249,7 @@ test("matches pinned workerd APIs and physically hibernates on Rivet", async () 
 			moduleRewrites: runtimeModuleRewrites(),
 			outputPath: join(directory, "worker.mjs"),
 		});
-		runtime = await spawnRuntime({
+		runtime = await spawnTestRuntime({
 			bindingConfigurations: [],
 			builtAt: new Date("2026-09-04T12:00:00.000Z"),
 			bundlePath: bundle.outputPath,
@@ -273,7 +274,6 @@ test("matches pinned workerd APIs and physically hibernates on Rivet", async () 
 			projectRoot: directory,
 			rivetNamespace: "default",
 			rivetStoragePath,
-			startupTimeoutMs: 30_000,
 		});
 		const runtimeOrigin = `http://127.0.0.1:${runtime.port}`;
 		const candidate = {

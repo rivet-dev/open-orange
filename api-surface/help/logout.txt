@@ -1,0 +1,5 @@
+open-orange logout
+
+Remove the Rivet Cloud session.
+
+  --cloud-api <url>   Rivet Cloud API. Default https://cloud-api.rivet.dev.

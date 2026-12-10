@@ -680,24 +680,26 @@ function isSupportedUnsafeConfiguration(unsafe: unknown): boolean {
 	return Object.keys(rest).length === 0 && Array.isArray(bindings);
 }
 
-function collectUnsupportedConfiguration(
+// Top-level Wrangler keys that Orange rejects: a non-empty array, any value, or a non-empty object.
+export const unsupportedArrayConfigKeys: readonly string[] = ["connect", "streaming_tail_consumers"];
+export const unsupportedValueConfigKeys: readonly string[] = ["legacy_assets", "pages_build_output_dir", "site"];
+export const unsupportedRecordConfigKeys: readonly string[] = ["cloudchamber", "define", "exports"];
+
+export function collectUnsupportedConfiguration(
 	config: Record<string, unknown>,
 ): string[] {
 	const unsupported: string[] = [];
-	for (const key of [
-		"connect",
-		"streaming_tail_consumers",
-	]) {
+	for (const key of unsupportedArrayConfigKeys) {
 		if (configuredArray(config[key])) {
 			unsupported.push(key);
 		}
 	}
-	for (const key of ["legacy_assets", "pages_build_output_dir", "site"]) {
+	for (const key of unsupportedValueConfigKeys) {
 		if (config[key] !== undefined) {
 			unsupported.push(key);
 		}
 	}
-	for (const key of ["cloudchamber", "define", "exports"]) {
+	for (const key of unsupportedRecordConfigKeys) {
 		if (configuredRecord(config[key])) {
 			unsupported.push(key);
 		}
@@ -768,7 +770,7 @@ const defaultModuleRules: readonly ModuleRule[] = [
 // `fallthrough: true` hides every later rule of the same type. JavaScript module
 // rules only matter without bundling, so Orange skips them.
 // https://github.com/cloudflare/workers-sdk/blob/be87ff0382c53a294e948e49419d25d653c50e86/packages/wrangler/src/deployment-bundle/rules.ts#L24-L50
-function resolveModuleRules(configuredRules: unknown): { additionalModuleGlobs: string[]; moduleRules: ModuleRule[] } {
+export function resolveModuleRules(configuredRules: unknown): { additionalModuleGlobs: string[]; moduleRules: ModuleRule[] } {
 	const configured = configuredRules ?? [];
 	if (!Array.isArray(configured)) {
 		throw new TypeError("Wrangler rules must be an array");
@@ -1124,6 +1126,15 @@ function parseDurableObjectBindings(
 	});
 }
 
+export const supportedMigrationKeys: readonly string[] = [
+	"tag",
+	"new_sqlite_classes",
+	"new_classes",
+	"renamed_classes",
+	"deleted_classes",
+	"transferred_classes",
+];
+
 function parseMigrations(migrations: unknown): WranglerMigrationConfig[] | undefined {
 	if (!Array.isArray(migrations)) return undefined;
 	return migrations.map((rawMigration, index) => {
@@ -1131,15 +1142,7 @@ function parseMigrations(migrations: unknown): WranglerMigrationConfig[] | undef
 			throw new TypeError(`migrations[${index}] must be an object`);
 		}
 		const tag = requiredString(rawMigration, "tag", `migrations[${index}]`);
-		const supportedKeys = [
-			"tag",
-			"new_sqlite_classes",
-			"new_classes",
-			"renamed_classes",
-			"deleted_classes",
-			"transferred_classes",
-		];
-		const unsupportedKeys = Object.keys(rawMigration).filter((key) => !supportedKeys.includes(key));
+		const unsupportedKeys = Object.keys(rawMigration).filter((key) => !supportedMigrationKeys.includes(key));
 		if (unsupportedKeys.length > 0) {
 			throw new Error(
 				`Unsupported Durable Object migration fields: ${unsupportedKeys.sort().join(", ")}`,

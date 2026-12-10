@@ -1,0 +1,46 @@
+binding-type ai
+binding-type analytics_engine
+binding-type assets
+binding-type browser
+binding-type d1
+binding-type dispatch_namespace
+binding-type durable_object_namespace
+binding-type hyperdrive
+binding-type json
+binding-type kv_namespace
+binding-type plain_text
+binding-type queue
+binding-type r2_bucket
+binding-type ratelimit
+binding-type secret_text
+binding-type secrets_store_secret
+binding-type send_email
+binding-type service
+binding-type unsafe_ratelimit
+binding-type unsafe_unsafe_eval
+binding-type version_metadata
+binding-type worker_loader
+binding-type workflow
+durable-object-migration-key deleted_classes
+durable-object-migration-key new_classes
+durable-object-migration-key new_sqlite_classes
+durable-object-migration-key renamed_classes
+durable-object-migration-key tag
+durable-object-migration-key transferred_classes
+module-rule-type CommonJS bundled
+module-rule-type CompiledWasm loaded
+module-rule-type Data loaded
+module-rule-type ESModule bundled
+module-rule-type PythonModule rejected
+module-rule-type PythonRequirement rejected
+module-rule-type Text loaded
+rejected-key cloudchamber
+rejected-key connect
+rejected-key define
+rejected-key exports
+rejected-key legacy_assets
+rejected-key pages_build_output_dir
+rejected-key site
+rejected-key streaming_tail_consumers
+rejected-key triggers.events
+rejected-key unsafe

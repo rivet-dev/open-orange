@@ -1,0 +1,35 @@
+open-orange dev [script]
+
+Run the Worker in this directory. Durable Objects, KV, and D1 run as Rivet Actors.
+
+Options
+  -c, --config <path>     Wrangler configuration file
+  -e, --env <name>        Environment from the configuration
+  --cwd <dir>             Run as if started in <dir>
+  --port <port>           Port to listen on. Default 8787. 0 picks a free port.
+  --ip <host>             Host to listen on. Default 127.0.0.1.
+  --log-level <level>     RivetKit logs: debug, info, warn, error, or none. Default error.
+  --json                  Print JSON Lines events instead of the terminal view
+  --test-scheduled        Serve /__scheduled to run the scheduled() handler
+  Also accepted for Wrangler compatibility: --local, --latest, --profile,
+  --inspector-port, --inspector-ip, --show-interactive-dev-session, and
+  --local-protocol http.
+
+Keys
+  In a terminal: b opens the Worker, c clears, x or Ctrl-C stops.
+  Press Ctrl-C twice to stop without waiting.
+
+JSON events
+  {"type":"config","worker":"app","compatibilityDate":"2026-09-03","bindings":[...]}
+  Each binding has a status: local, pluggable (env-configured backend), or stub (calls throw).
+  {"type":"warning","message":"..."}
+  {"type":"ready","url":"http://127.0.0.1:8787","elapsedMs":912,"crons":[...],"mcp":{...}}
+  mcp.configured is whether an agent configuration names the Rivet MCP. See orange mcp.
+  {"type":"request","method":"GET","path":"/","status":200,"durationMs":7.1}
+  {"type":"log","stream":"stdout","text":"..."}
+  {"type":"error","message":"...","stack":"..."}
+  {"type":"stopping"}  {"type":"stopped","exitCode":0}
+  {"type":"failure","message":"...","hint":"..."}
+
+Exit codes
+  0 stopped cleanly · 1 failed to start · 130 stopped by a second Ctrl-C

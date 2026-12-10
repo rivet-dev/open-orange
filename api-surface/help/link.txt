@@ -1,0 +1,9 @@
+open-orange link
+
+Link this directory to a Rivet cluster, so `orange deploy` needs no --cluster.
+Writes .rivet/project.json. Shares the link with the Rivet CLI.
+Checks that the cluster exists when signed in.
+
+  --cluster <name>    Cluster to link. Required.
+  --org <slug>        Organization that the cluster belongs to.
+  --cloud-api <url>   Rivet Cloud API. Default https://cloud-api.rivet.dev.

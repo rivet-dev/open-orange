@@ -1,0 +1,4 @@
+header-prefix x-open-orange-internal-
+route /cdn-cgi/handler/email
+route /cdn-cgi/local/scheduled
+route /cdn-cgi/orange/ready

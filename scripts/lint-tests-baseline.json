@@ -1,0 +1,186 @@
+[
+	{
+		"file": "packages/runtime-node/src/internal/websocket-drain.test.ts",
+		"match": "assert.ok(performance.now() - started < 250, \"cancel the original one-second drain timers\")"
+	},
+	{
+		"file": "tests/bindings/cache.test.ts",
+		"match": "delay(3_500)"
+	},
+	{
+		"file": "tests/bindings/sandbox.test.ts",
+		"match": "setTimeout(resolveWait, 12_000)"
+	},
+	{
+		"file": "tests/bindings/worker-loader-websocket.test.ts",
+		"match": "delay(4_000)"
+	},
+	{
+		"file": "tests/bindings/worker-loader-websocket.test.ts",
+		"match": "delay(4_000)"
+	},
+	{
+		"file": "tests/bindings/worker-loader.test.ts",
+		"match": "setTimeout(resolveWait, 5_000)"
+	},
+	{
+		"file": "tests/bindings/workflows.test.ts",
+		"match": "delay(5_000)"
+	},
+	{
+		"file": "tests/cli/gateway-auth.test.ts",
+		"match": "delay(1_500)"
+	},
+	{
+		"file": "tests/cli/gateway-auth.test.ts",
+		"match": "delay(65_000)"
+	},
+	{
+		"file": "tests/cli/orange-deploy.test.ts",
+		"match": "assert.ok(Date.now() - started < 30_000, `the deploy waited ${Date.now() - started} ms`)"
+	},
+	{
+		"file": "tests/cli/orange-serve-drain.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/cli/orange-serve.test.ts",
+		"match": "delay(16_000)"
+	},
+	{
+		"file": "tests/cli/orange-serve.test.ts",
+		"match": "delay(16_000)"
+	},
+	{
+		"file": "tests/cli/orange-serve.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/cli/packaging.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-abort-on-resume.test.ts",
+		"match": "delay(20_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-facet-clone.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-facet-clone.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-facet-clone.test.ts",
+		"match": "assert.ok(elapsed < 30_000, `the clone took ${Math.round(elapsed)} ms`)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-hibernation-registration.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-hibernation-registration.test.ts",
+		"match": "delay(5_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-hibernation-registration.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-metadata.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-metadata.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-rpc-fetch.test.ts",
+		"match": "assert.ok( quickElapsed >= 200, `Expected synchronous SQL to delay another actor"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-rpc-fetch.test.ts",
+		"match": "assert.ok( elapsed < 15_000, `Expected the restarted runtime to serve the actor promptly"
+	},
+	{
+		"file": "tests/durable-objects/durable-object-websocket.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/events/cron-sleep.test.ts",
+		"match": "delay(20_000)"
+	},
+	{
+		"file": "tests/examples/examples.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/examples/runnable-examples.test.ts",
+		"match": "delay(1_500)"
+	},
+	{
+		"file": "tests/examples/runnable-examples.test.ts",
+		"match": "delay(11_000)"
+	},
+	{
+		"file": "tests/harness/minio.ts",
+		"match": "setTimeout(() => child.kill(\"SIGKILL\"), 15_000)"
+	},
+	{
+		"file": "tests/migrate/orange-migrate.test.ts",
+		"match": "delay(16_000)"
+	},
+	{
+		"file": "tests/migrate/orange-migrate.test.ts",
+		"match": "delay(3_000)"
+	},
+	{
+		"file": "tests/outbound/connect-addresses.test.ts",
+		"match": "delay(1_500)"
+	},
+	{
+		"file": "tests/outbound/connect-addresses.test.ts",
+		"match": "assert.ok(Date.now() - started < 5_000, `took ${Date.now() - started} ms`)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "setTimeout(() => response.end(\"slow\"), 14_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(12_500)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"match": "delay(1_500)"
+	}
+]

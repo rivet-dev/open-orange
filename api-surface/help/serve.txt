@@ -1,0 +1,14 @@
+open-orange serve
+
+Serve the Worker against the Rivet Engine in RIVET_ENDPOINT.
+This is what an `orange deploy` image runs.
+
+Options
+  -c, --config <path>     Wrangler configuration file. Repeat it to serve several Workers.
+                          `routes` pick the Worker, and the first one answers the rest.
+  -e, --env <name>        Environment from the configuration
+  --port <port>           Port to listen on. Default PORT, then 8080.
+  --ip <host>             Host to listen on. Default 0.0.0.0.
+
+Environment
+  RIVET_ENDPOINT, RIVET_TOKEN, RIVET_NAMESPACE  Set by the Rivet cluster (RIVET_ENDPOINT required)

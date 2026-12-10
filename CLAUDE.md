@@ -120,6 +120,17 @@ Take the first rule that applies:
 - `tests/fixtures/` holds the Worker projects that tests run, and
   `tests/cloudflare-examples/` holds the unchanged Cloudflare copies. Neither
   holds test files.
+- A bug-fix pull request includes a test that fails on `main`.
+- Tests assert what the caller sees, such as a response, an error, or stored
+  data, never which internal functions ran.
+- New tests have no fixed sleeps and no asserts on elapsed time.
+  `pnpm lint:tests` fails on new ones; existing ones are in
+  `scripts/lint-tests-baseline.json`.
+- A change to the public surface (package entry points, Orange's command help,
+  accepted Wrangler configuration, environment variables, `cloudflare:*`
+  modules and globals, routes, stored-data names and IDs) updates
+  `api-surface/` in the same pull request: run `pnpm api:check --write`.
+  `pnpm api:check` prints `BREAK:` for a removed or changed entry.
 - A real-project result describes the newest Orange: run it on the current
   `main` or the latest release. A step that fails because the host lacks a
   tool is a harness failure to fix, not an Orange result.

@@ -1,0 +1,15 @@
+open-orange migrate prepare
+
+Get the Cloudflare Worker ready to move. Writes wrangler.migrate.jsonc and
+.open-orange/migrate/worker.mjs, which wrap each SQLite-backed Durable Object class and D1
+binding. Your code does not change, and nothing deploys.
+
+Options
+  -c, --config <path>     Wrangler configuration file
+  -e, --env <name>        Environment from the Wrangler configuration
+  --cwd <dir>             Run as if started in <dir>
+
+Exit codes
+  0 prepared · 1 the config cannot move · 2 invalid arguments
+
+Guide: https://github.com/rivet-dev/open-orange/blob/main/docs/migrate.mdx

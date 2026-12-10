@@ -1,0 +1,7 @@
+open-orange login
+
+Sign in to Rivet Cloud in a browser. Shares the session with `rivet login`.
+Keeps a session that still works. Run `orange logout` first to sign in again.
+
+  --no-browser        Print the sign-in URL instead of opening a browser.
+  --cloud-api <url>   Rivet Cloud API. Default https://cloud-api.rivet.dev.

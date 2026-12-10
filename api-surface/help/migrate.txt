@@ -1,0 +1,16 @@
+open-orange migrate
+
+Move SQLite-backed Durable Objects from Cloudflare to Orange with no downtime, and D1
+databases with a write freeze.
+
+Commands
+  prepare                    Generate a Wrangler config that wraps the Worker for the move
+  d1 <database> --url <url>  Move a D1 database to <url>, with writes frozen during the move
+  backfill --url <url>       Move every object that got no traffic to the Orange Worker at <url>
+
+Run open-orange migrate <command> --help for the options of one command.
+
+Exit codes
+  0 done · 1 failed · 2 unknown command or invalid arguments · 130 stopped by Ctrl-C or SIGTERM
+
+Guide: https://github.com/rivet-dev/open-orange/blob/main/docs/migrate.mdx

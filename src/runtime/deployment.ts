@@ -19,7 +19,7 @@ type DeploymentConfiguration = Pick<
 // even when the project moves.
 const identityFile = "deployment-identity";
 
-function deploymentDigest(projectRoot: string | undefined, config: DeploymentConfiguration): string {
+export function deploymentDigest(projectRoot: string | undefined, config: DeploymentConfiguration): string {
 	const hash = createHash("sha256").update("open-orange-deployment\0");
 	if (projectRoot !== undefined) hash.update(projectRoot);
 	return hash

@@ -1,0 +1,33 @@
+open-orange mcp
+
+Show whether your coding agent has the Rivet MCP, which gives the agent Rivet's tools and docs.
+If it does not, print the command that connects it. Orange does not change your agent's
+configuration and does not run your agent.
+
+Options
+  --cluster <name>        Pin the tools to this cluster
+  --json                  Print one JSON object with each agent's status and install command
+
+Cluster
+  The install command pins the tools to one cluster: --cluster, then RIVET_CLUSTER, then the
+  cluster that orange link saved. With none of these, the URL pins no cluster.
+
+Agents
+  Claude Code, Codex, Cursor, and VS Code. Orange reads their MCP files in this project, its
+  parent folders, and your home directory. An agent is detected when its CLI (claude, codex,
+  cursor, code) is on PATH or its folder is in this project or your home directory.
+  When no agent has the Rivet MCP, Orange prints the command for one agent: the one this
+  project uses, else one on PATH. Otherwise it prints one for each detected agent that lacks it.
+  --json has the command for every agent.
+
+JSON
+  {"type":"mcp","url":"https://mcp.rivet.dev/mcp?cluster=prod","cluster":"prod",
+   "configured":true,"agents":[{"id":"claude-code","name":"Claude Code","configured":true,
+    "configuredIn":[{"path":"~/.claude.json","cluster":"prod"}],"detected":true,
+    "cli":"/usr/local/bin/claude","install":{"command":"claude mcp add ..."}}, ...]}
+  agents has each agent above. configuredIn lists the files that name the Rivet MCP. cli is the
+  agent CLI on PATH, when there is one. install is a command, or a file and the config to add.
+  {"type":"failure","message":"...","hint":"..."}  for invalid arguments only
+
+Exit codes
+  0 printed · 2 invalid arguments

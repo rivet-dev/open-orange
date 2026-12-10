@@ -1,0 +1,42 @@
+open-orange doctor
+
+Check that this project is ready for orange dev. Show how each binding, trigger, and
+Durable Object class moves to Rivet.
+
+Options
+  -c, --config <path>     Wrangler configuration file. Doctor checks one Worker.
+  -e, --env <name>        Environment from the configuration
+  --cwd <dir>             Check as if started in <dir>
+  --port <port>           Port to check. Default 8787.
+  --ip <host>             Host to check. Default 127.0.0.1.
+  --json                  Print JSON Lines events
+  --strict                Also exit 1 when something needs setup
+
+JSON events
+  One event per line: the checks, the bindings, the triggers, the classes, then the summary.
+  {"type":"check","id":"ai:AI","title":"Workers AI","status":"action","detail":"...",
+   "hint":"...","docs":"..."}
+  status is ok, action (set up before the feature works), or fail (orange dev cannot start).
+  hint (what to do) and docs (a URL) are set for actions and some failures.
+  {"type":"binding","name":"AI","bindingType":"ai","resource":"Workers AI","status":"pluggable",
+   "support":"needs_service","runsOn":"OpenAI-compatible API","hint":"Set ...","docs":"..."}
+  support is runs_as_is, needs_service, or not_supported. status is local, pluggable, or stub.
+  hint is the next step. It is not set when there is nothing to do. Variables are not listed.
+  {"type":"trigger","kind":"tail_consumer","name":"logger","support":"runs_as_is",
+   "hint":"...","docs":"..."}
+  kind is cron, queue_consumer, or tail_consumer. Only a Tail Worker of another Worker has a hint.
+  {"type":"durable_object_class","name":"Cart","storage":"key-value","migratable":false,
+   "hint":"...","docs":"..."}
+  storage is sqlite or key-value. migratable is whether orange migrate can move the class's data
+  from Cloudflare. hint, set when migratable is false, says why.
+  {"type":"summary","ok":5,"actions":1,"failures":0,"exitCode":0,
+   "bindings":{"runs_as_is":1,"needs_service":1,"not_supported":0},
+   "mcp":{"configured":false,"url":"https://mcp.rivet.dev/mcp"},"next":["orange dev"]}
+  next lists the commands to run next. mcp.configured is whether an agent configuration names
+  the Rivet MCP. The human output then adds orange mcp to Next.
+  {"type":"failure","message":"...","hint":"..."}  for invalid arguments only
+
+Exit codes
+  0 ready · 1 a check failed, or needs setup with --strict · 2 invalid arguments
+  A binding that is not supported, or a class that orange migrate cannot move, does not
+  change the exit code.

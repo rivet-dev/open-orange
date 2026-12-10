@@ -1,0 +1,6 @@
+open-orange whoami
+
+Show the signed-in account and the linked cluster.
+
+  --token <token>     Describe this Rivet Cloud token instead.
+  --cloud-api <url>   Rivet Cloud API. Default https://cloud-api.rivet.dev.

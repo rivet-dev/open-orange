@@ -1,0 +1,26 @@
+open-orange migrate d1 <database>
+
+Move a D1 database from Cloudflare to the Orange Worker at --url with Cloudflare's export API.
+Writes fail from the start of the move until the switch. Reads fail during the export.
+
+Options
+  --url <url>              The Orange Worker that receives the database
+  --replace                Replace what Orange already has for this database
+  --file <path>            Copy from this export file instead, with writes stopped. Needs no --url.
+  --remote                 With --file: copy into the Rivet Engine in RIVET_ENDPOINT instead
+  --allow-real-as-integer  With --file: copy a default-format export that turns 2.0 into 2
+  -c, --config <path>      Wrangler configuration file
+  -e, --env <name>         Environment from the Wrangler configuration
+  --cwd <dir>              Run as if started in <dir>
+
+Environment
+  ORANGE_MIGRATE_WORKER_URL  The Worker on Cloudflare. Its workers.dev URL works after cutover.
+  WORKER_MIGRATOR_TOKEN      The value set on the Cloudflare Worker
+  CLOUDFLARE_API_TOKEN       Exports the database. Needs D1 edit permission.
+  CLOUDFLARE_ACCOUNT_ID      The account of the database
+  RIVET_ENDPOINT             With --file --remote: the Rivet Engine to copy into
+
+Exit codes
+  0 moved · 1 failed · 2 invalid arguments · 130 stopped
+
+Guide: https://github.com/rivet-dev/open-orange/blob/main/docs/migrate.mdx

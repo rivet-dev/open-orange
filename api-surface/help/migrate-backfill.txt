@@ -1,0 +1,22 @@
+open-orange migrate backfill --url <url>
+
+Move every Durable Object that got no traffic to the Orange Worker at --url.
+
+Options
+  --url <url>             Any URL that reaches the Orange Worker
+  --concurrency <n>       Objects that move at a time. Default 8.
+  --dry-run               Count each class's objects, moved or not. Moves nothing. Needs no --url.
+  -c, --config <path>     Wrangler configuration file
+  -e, --env <name>        Environment from the Wrangler configuration
+  --cwd <dir>             Run as if started in <dir>
+
+Environment
+  ORANGE_MIGRATE_WORKER_URL  The Worker on Cloudflare. Its workers.dev URL works after cutover.
+  WORKER_MIGRATOR_TOKEN      The value set on the Cloudflare Worker
+  CLOUDFLARE_API_TOKEN       Lists the objects. Needs a Workers read permission.
+  CLOUDFLARE_ACCOUNT_ID      The account of the Worker
+
+Exit codes
+  0 done · 1 some objects did not move: run it again · 2 invalid arguments · 130 stopped
+
+Guide: https://github.com/rivet-dev/open-orange/blob/main/docs/migrate.mdx

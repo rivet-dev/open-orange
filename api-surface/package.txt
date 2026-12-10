@@ -1,0 +1,5 @@
+bin open-orange ./dist/bin.js
+bin openorange ./dist/bin.js
+bin orange ./dist/bin.js
+engines node >=22
+exports "./dist/bin.js"

@@ -1,0 +1,37 @@
+open-orange deploy
+
+Build an image that runs `orange serve` and roll it out to a runner pool on a Rivet cluster.
+
+Options
+  -c, --config <path>       Wrangler configuration file. One Worker per deploy.
+  -e, --env <name>          Wrangler environment from the configuration. Not a variable.
+  --dry-run                 Write the Dockerfile and build context and print the plan. Calls no API.
+  --outdir <dir>            Write the build context here. Default .open-orange/deploy.
+
+Rivet cluster
+  --cluster <name>          Cluster to deploy to. Default RIVET_CLUSTER, then the linked cluster.
+  --org <slug>              Organization of the cluster. Default RIVET_ORG, then the linked one.
+  --region <region>         Region of the pool. Default the cluster's only region.
+  --pool <name>             Runner pool. Default default.
+  --token <token>           Rivet Cloud API token. Default RIVET_CLOUD_TOKEN, then `orange login`.
+  --cloud-api <url>         Rivet Cloud API. Default https://cloud-api.rivet.dev.
+  --build <id>              Roll out this ready build. Builds and uploads nothing.
+  --image <name>            Image name recorded on the build. Default the Worker name.
+  --tag <tag>               Image tag. Default the UTC time, such as 20261028-213000.
+  --machine-type <type>     Machine type of the pool's nodes, such as e2-small
+  --node-count <count>      Number of nodes in the pool
+
+Variables and secrets
+  --var <NAME:value>        Set a variable in the pool. Overrides `vars` of the same name.
+  --secret <KEY[=SECRET]>   Set KEY to a cluster secret, named KEY unless SECRET is given.
+  --secrets-file <path>     Roll out secrets from a JSON object or .env file, such as .dev.vars.
+`vars` from the configuration ship inside the image. Local .dev.vars and .env files do not.
+These flags add to the pool's variables, as `rivet deploy --env` does.
+Remove one with `rivet cluster env unset`.
+
+Self-host
+  orange deploy --dry-run --outdir out    Write the build and print the docker commands
+  docker run -e RIVET_ENDPOINT=https://<namespace>:<token>@<engine-host> ...
+
+Exit codes
+  0 deployed, or the dry run finished · 1 failed, including invalid arguments

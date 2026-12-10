@@ -45,6 +45,8 @@ jobs:
       - run: pnpm build
       - run: pnpm validate:examples
       - run: pnpm test:unit
+      - run: pnpm api:check
+      - run: pnpm lint:tests
       - name: Check the published package contents
         run: npm pack --dry-run
 

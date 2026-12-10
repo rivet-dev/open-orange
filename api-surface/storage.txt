@@ -1,0 +1,18 @@
+internal-actor openorange:cron
+internal-actor openorange:queue
+internal-actor openorange:tail
+internal-class openorange:cache
+internal-class openorange:d1-database
+internal-class openorange:kv-namespace
+internal-class openorange:r2-bucket
+internal-class openorange:ratelimit
+internal-class openorange:workflow-engine
+reserved-table _cf_ALARM
+reserved-table _cf_KV
+reserved-table _cf_METADATA
+vector deploymentDigest(current) 1b2c9b6bceea193782ef6a7a341e236afe9a6f376b645bb77e9da8021994eeae
+vector deploymentDigest(legacy) 88a161305b972cddba3bef872cc06affbbebd302dc82a7607007c0c447f33dfa
+vector durableObjectActorName(api-surface-deployment, GoldenCounter) golden-counter-2e3522e5
+vector durableObjectNamespaceKey(api-surface-deployment, GoldenCounter) ["api-surface-deployment","GoldenCounter"]
+vector idFromName(golden) 801ec9cfa4c1699a9a7e9de6b5b980b7029532d18d750370df8950241dc9a7ea
+vector idFromName(golden, eu) 81ec93670021fae8473748797daa19bb602e7fbbd0e3e627efc8b64d55984425

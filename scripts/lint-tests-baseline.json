@@ -44,16 +44,16 @@
 		"match": "delay(2_000)"
 	},
 	{
-		"file": "tests/cli/orange-serve.test.ts",
-		"match": "delay(16_000)"
-	},
-	{
-		"file": "tests/cli/orange-serve.test.ts",
-		"match": "delay(16_000)"
-	},
-	{
-		"file": "tests/cli/orange-serve.test.ts",
+		"file": "tests/cli/orange-serve-multi-worker.test.ts",
 		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/cli/orange-serve-websockets.test.ts",
+		"match": "delay(16_000)"
+	},
+	{
+		"file": "tests/cli/orange-serve-websockets.test.ts",
+		"match": "delay(16_000)"
 	},
 	{
 		"file": "tests/cli/packaging.test.ts",
@@ -128,11 +128,11 @@
 		"match": "setTimeout(() => child.kill(\"SIGKILL\"), 15_000)"
 	},
 	{
-		"file": "tests/migrate/orange-migrate.test.ts",
+		"file": "tests/migrate/orange-migrate-move.test.ts",
 		"match": "delay(16_000)"
 	},
 	{
-		"file": "tests/migrate/orange-migrate.test.ts",
+		"file": "tests/migrate/orange-migrate-move.test.ts",
 		"match": "delay(3_000)"
 	},
 	{
@@ -144,43 +144,43 @@
 		"match": "assert.ok(Date.now() - started < 5_000, `took ${Date.now() - started} ms`)"
 	},
 	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"file": "tests/rpc-and-websockets/accepted-websockets-hibernation.test.ts",
 		"match": "delay(2_000)"
 	},
 	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-		"match": "delay(17_000)"
-	},
-	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-		"match": "delay(17_000)"
-	},
-	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-		"match": "delay(17_000)"
-	},
-	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"file": "tests/rpc-and-websockets/accepted-websockets-hibernation.test.ts",
 		"match": "delay(2_000)"
 	},
 	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"file": "tests/rpc-and-websockets/accepted-websockets-hibernation.test.ts",
+		"match": "delay(1_500)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
 		"match": "delay(17_000)"
 	},
 	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
+		"match": "delay(2_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
+		"match": "delay(17_000)"
+	},
+	{
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
 		"match": "setTimeout(() => response.end(\"slow\"), 14_000)"
 	},
 	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
+		"file": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
 		"match": "delay(12_500)"
-	},
-	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-		"match": "delay(2_000)"
-	},
-	{
-		"file": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-		"match": "delay(1_500)"
 	}
 ]

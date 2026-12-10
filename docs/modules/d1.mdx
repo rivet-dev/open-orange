@@ -313,9 +313,9 @@ These add to the differences under [Compatibility](#compatibility).
   shapes, `meta`, BLOB and boolean bindings, batch rollback, error text,
   sessions, overlapping inserts, and persistence across restarts. The same
   Worker returns identical results under `wrangler dev`.
-- `tests/cli/orange-serve.test.ts` runs `orange d1 migrations apply --remote`
-  against `orange serve` through a linked cluster, refuses it with no link,
-  and checks that `orange serve` skips
+- `tests/cli/orange-serve-d1-cron.test.ts` runs `orange d1 migrations apply --remote`
+  against `orange serve` through a linked cluster, and refuses it with no link.
+  `tests/cli/orange-serve-multi-worker.test.ts` checks that `orange serve` skips
   `preview_database_id`.
 - `tests/rpc-and-websockets/session-shared-storage.test.ts` checks that the Workers of one session
   share a database by ID, and that another ID stays separate.

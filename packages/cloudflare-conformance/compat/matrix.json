@@ -11023,8 +11023,8 @@
 				},
 				{
 					"kind": "code",
-					"path": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-					"lines": "145-198"
+					"path": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
+					"lines": "42-95"
 				}
 			]
 		},
@@ -11432,18 +11432,18 @@
 				},
 				{
 					"kind": "code",
-					"path": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-					"lines": "89-125"
+					"path": "tests/rpc-and-websockets/accepted-websockets-hibernation.test.ts",
+					"lines": "23-59"
 				},
 				{
 					"kind": "code",
-					"path": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-					"lines": "145-182"
+					"path": "tests/rpc-and-websockets/accepted-websockets-timers.test.ts",
+					"lines": "42-79"
 				},
 				{
 					"kind": "code",
-					"path": "tests/rpc-and-websockets/accepted-websockets.test.ts",
-					"lines": "279-282"
+					"path": "tests/rpc-and-websockets/accepted-websockets-held-reports.test.ts",
+					"lines": "42-45"
 				},
 				{
 					"kind": "test",
@@ -13683,8 +13683,8 @@
 				},
 				{
 					"kind": "code",
-					"path": "tests/cli/orange-serve.test.ts",
-					"lines": "341-343"
+					"path": "tests/cli/orange-serve-websockets.test.ts",
+					"lines": "187-189"
 				}
 			]
 		},

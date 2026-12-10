@@ -29,6 +29,8 @@ export interface DurableObjectRequestHead {
 	cf?: unknown;
 	headers: HeaderEntries;
 	method: string;
+	/** The caller's active span, so the spans that the object starts join the caller's trace. */
+	traceParent?: string;
 }
 
 export interface DurableObjectResponseHead {
@@ -120,6 +122,7 @@ export function readDurableObjectRequestHead(request: {
 		...(cf === undefined ? {} : { cf }),
 		headers: headerEntries(value.headers),
 		method: value.method,
+		...(typeof value.traceParent === "string" ? { traceParent: value.traceParent } : {}),
 	};
 }
 

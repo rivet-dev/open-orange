@@ -9,6 +9,7 @@ import {
 } from "../../internal/tail-trace.js";
 import { fetchAdmittedDurableObjectCall } from "./admission.js";
 import { encodeBody, outgoingBodyCoding } from "../../globals/content-encoding.js";
+import { activeTraceParent, runWithTraceParent } from "../../modules/cloudflare-workers/tracing.js";
 import { durableObjectPrivateRoutes } from "./routes.js";
 import {
 	deserializeThrownFetchError,
@@ -133,10 +134,12 @@ export async function fetchDurableObjectStub(
 	// Orange must not introduce a whole-body copy before actor dispatch.
 	// https://github.com/rivet-dev/actors/blob/527e186c6f643d2c64021ee8fcba5233c04905b1/rivetkit-typescript/packages/rivetkit/src/engine-client/actor-http-client.ts#L14-L44
 	const callerSignal = AbortSignal.any([request.signal, signal]);
+	const traceParent = activeTraceParent();
 	const transportRequest = requestWithBody(endpoint, request, {
-		headers: durableObjectTransportRequestHeaders(
-			durableObjectRequestHead(request),
-		),
+		headers: durableObjectTransportRequestHeaders({
+			...durableObjectRequestHead(request),
+			...(traceParent === undefined ? {} : { traceParent }),
+		}),
 		// The gateway answers OPTIONS itself, so the real method travels in the head.
 		method: request.method === "OPTIONS" ? "POST" : request.method,
 		signal: callerSignal,
@@ -222,7 +225,7 @@ export async function handleDurableObjectFetch(
 	};
 	if (head.cf !== undefined) Reflect.set(init, "cf", head.cf);
 	try {
-		const response = await runDurableObjectFetch(generation, order, url, request, init);
+		const response = await runDurableObjectFetch(generation, order, url, request, init, head.traceParent);
 		await upload?.arrived;
 		return response;
 	} catch (error) {
@@ -242,6 +245,7 @@ async function runDurableObjectFetch(
 	url: string,
 	request: Request,
 	init: RequestInit,
+	traceParent: string | undefined,
 ): Promise<Response> {
 	return await generation.orderCoordinator.run(order, async () => {
 		return await generation.stateController.runEvent(async () => {
@@ -258,7 +262,7 @@ async function runDurableObjectFetch(
 			if (tailTracing()) startEventTrace(trace, fetchTraceEvent(objectRequest), generation.className);
 			let result: unknown;
 			try {
-				result = await Reflect.apply(handler, generation.instance, [objectRequest]);
+				result = await runWithTraceParent(traceParent, () => Reflect.apply(handler, generation.instance, [objectRequest]));
 				if (result instanceof Response) traceFetchResponse(trace, result.status);
 			} catch (error: unknown) {
 				traceEventException(trace, error);

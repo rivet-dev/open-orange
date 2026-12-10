@@ -68,6 +68,20 @@ $ docker run \
   -e RIVET_ENDPOINT=... my-worker
 ```
 
+## Add your own spans
+
+Spans that your Worker and Durable Objects open with the Workers tracing API go to the same
+collector. A span that an object opens joins the trace of the code that called the object.
+
+```ts
+import { tracing } from "cloudflare:workers";
+
+const reply = await tracing.enterSpan("generate_response", async (span) => {
+  span.setAttribute("gen_ai.request.model", model);
+  return await generate(prompt);
+});
+```
+
 ## Learn more
 
 - [OpenTelemetry](https://rivet.dev/docs/tracing/): span names, sampling, and application spans
@@ -79,7 +93,20 @@ $ docker run \
 #### Traces
 
 - With an OTLP endpoint set, RivetKit exports a span for each Durable Object request and RPC
-  call, with the SQLite work inside it. The Worker's own handlers get no spans.
+  call, with the SQLite work inside it. RivetKit gives the Worker's own handlers no spans.
+- Spans that your code opens with `tracing` from `cloudflare:workers` or `ctx.tracing` go out
+  through an OpenTelemetry SDK that Orange starts in the runtime when
+  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set. It reads the
+  standard variables, such as `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` (`http/protobuf` by
+  default), `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_TRACES_SAMPLER`, `OTEL_RESOURCE_ATTRIBUTES`,
+  `OTEL_BSP_*`, and `OTEL_SDK_DISABLED`. It exports traces only.
+- A span is the child of the active span. A Durable Object fetch or RPC call carries the
+  caller's active span to the object inside Orange's call envelope, not in a header that your
+  code sees, so the object's spans join the caller's trace.
+- `recordException()` records the exception's type, never its message or stack.
+- The SDK exports in the background. When the collector is slow or down, it drops spans and
+  requests carry on. Set `OTEL_LOG_LEVEL=warn` to log failed exports.
+- Dynamic Workers that a Worker Loader runs record no spans.
 - Each span carries `rivet.actor.name`, which is the class in kebab case and a short hash, such
   as `greeter-5c8cd02c`, and `rivet.actor.key`, which is the object's ID.
 - `--var` also puts the variable in the Worker's `env`. See

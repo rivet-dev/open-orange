@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createExecutionContext, runInExecutionContext } from "../../context.js";
+import { startOpenTelemetry } from "../../internal/opentelemetry.js";
 
 test("ctx.tracing.getActiveSpan() follows the span that runs the code, across awaits", async () => {
 	const { context } = createExecutionContext({ props: undefined });
@@ -50,4 +51,26 @@ test("an untraced span drops names, statuses, and links, has null IDs, and rejec
 		() => context.tracing.withActiveSpan({}, () => 1),
 		TypeError,
 	);
+});
+
+test("without an OTLP endpoint no SDK starts, and every span stays untraced", async () => {
+	delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+	delete process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
+	assert.equal(await startOpenTelemetry(), undefined);
+
+	const { context } = createExecutionContext({ props: undefined });
+	const spanContext = await runInExecutionContext(context, async () =>
+		await context.tracing.enterSpan("work", async (span) => {
+			assert.equal(span.isTraced, false);
+			span.setAttribute("key", "value").setAttributes({ count: 1 });
+			span.recordException(new Error("failure"));
+			span.end();
+			return context.tracing.startSpan("child").spanContext();
+		}),
+	);
+	assert.deepEqual(spanContext, {
+		spanId: "0000000000000000",
+		traceFlags: 0,
+		traceId: "00000000000000000000000000000000",
+	});
 });

@@ -9,7 +9,7 @@ description: Your Worker's fetch() handler runs unchanged on OpenOrange, with a 
   binding="workers"
   works="`fetch(request, env, ctx)`, `ctx.waitUntil()`, `ctx.props`, `ctx.exports`, `WorkerEntrypoint`, and `env` and `exports` from `cloudflare:workers`"
   differs="`passThroughOnException()` does nothing, `ctx.abort()` cannot stop running code, and `request.cf` holds placeholder values"
-  missing="`ctx.cache`, `ctx.access`, and real trace spans in `ctx.tracing`"
+  missing="`ctx.cache` and `ctx.access`"
 />
 
 Your Worker's `fetch(request, env, ctx)` handler runs unchanged on OpenOrange.
@@ -87,7 +87,7 @@ Hello from /hello
 | `ctx.exports` | Supported | This Worker's named `WorkerEntrypoint` classes and handler objects become service stubs. Durable Object classes appear as their namespaces. |
 | `ctx.passThroughOnException()` | Partial | A no-op. See [Deviations](#deviations). |
 | `ctx.abort(reason)` | Partial | Releases the context's I/O objects, then throws. See [Deviations](#deviations). |
-| `ctx.tracing` | Partial | No-op spans. See [Deviations](#deviations). |
+| `ctx.tracing` | Partial | Records OpenTelemetry spans when an OTLP endpoint is set, and no-op spans otherwise. See [Deviations](#deviations). |
 | `ctx.cache` and `ctx.access` | Not supported | `undefined`, as in local workerd. |
 | `env` and `exports` from `cloudflare:workers` | Supported | Follow workerd. See [`cloudflare:workers`](#cloudflareworkers). |
 | `withEnv()`, `withExports()`, and `withEnvAndExports()` | Supported | Override the importable `env` and `exports` for a callback. |
@@ -186,8 +186,12 @@ and a thrown error keeps its name, message, and own properties, such as `code`.
   throws the reason, because Node.js cannot stop running JavaScript. Without a
   reason it throws `Worker execution was aborted due to call to ctx.abort().`
 - `ctx.cache` and `ctx.access` are `undefined`, as in local workerd.
-- `ctx.tracing` runs every span callback with a no-op span whose `isTraced` is
-  `false`, because Orange has no trace collector.
+- `ctx.tracing` records OpenTelemetry spans and exports them when
+  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+  See [OpenTelemetry and Prometheus](../operations/monitoring#traces). Without
+  either, every span is a no-op span whose `isTraced` is `false`. The event's
+  own span from `getActiveSpan()` is always untraced, and `recordException()`
+  records the exception's type but not its message or stack.
 - `request.cf` holds placeholder values, not the client's location.
 
 #### Conformance

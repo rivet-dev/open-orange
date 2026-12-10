@@ -27,7 +27,7 @@ import {
 } from "./session.js";
 import { DurableObjectRpcTarget } from "./target.js";
 import { attachDurableObjectRpcSessionWebSocket } from "./websocket.js";
-import { createLinkedTestWebSocketPair } from "./test-websocket.js";
+import { createLinkedTestWebSocketPair, type LinkedTestWebSocket } from "./test-websocket.js";
 
 class FailingWebSocket implements RivetWebSocket {
 	binaryType: "arraybuffer" | "blob" = "blob";
@@ -59,11 +59,13 @@ function createConnector(
 	continuations: DurableObjectRpcContinuationStore,
 	onOpen: (continuation: DurableObjectRpcContinuation | undefined) => void,
 	onRelease: () => void,
+	onServerSocket?: (serverSocket: LinkedTestWebSocket) => void,
 ): DurableObjectRpcSessionConnector {
 	return {
 		async open(continuation) {
 			onOpen(continuation);
 			const [clientSocket, serverSocket] = createLinkedTestWebSocketPair();
+			onServerSocket?.(serverSocket);
 			const target = new DurableObjectRpcSessionTarget(
 				handler,
 				continuations,
@@ -161,6 +163,61 @@ test("opens a WebSocket immediately for live input externals", async () => {
 	assert.equal(releases, 1);
 	await continuations.dispose();
 });
+
+// The object keeps a dup() of a stub that the call passed it, as an Agents SDK facet keeps the
+// channel to its root. As on workerd, the stub works after the call returned and the caller released
+// the result, and the caller's target is released once the object releases the stub or goes away.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/tests/js-rpc-test.js#L1339-L1364
+for (const ending of ["releases the stub", "goes away"] as const) {
+	test(`keeps a session open until the object that kept a passed stub ${ending}`, async () => {
+		const continuations = new DurableObjectRpcContinuationStore();
+		const channel = new DisposableTarget();
+		let kept: object | undefined;
+		let releases = 0;
+		let serverSocket: LinkedTestWebSocket | undefined;
+		const handler = (value: unknown): undefined => {
+			const passed = requireObject(Reflect.get(requireObject(value), "channel"));
+			kept = requireObject(Reflect.apply(Reflect.get(passed, "dup"), passed, []));
+			return undefined;
+		};
+		const connector = createConnector(
+			handler,
+			continuations,
+			() => undefined,
+			() => {
+				releases += 1;
+			},
+			(socket) => {
+				serverSocket = socket;
+			},
+		);
+		const result = await callDurableObjectRpc(
+			{ channel },
+			{ connector, endpoint: "http://unused.invalid/rpc" },
+		);
+		assert.equal(result.transport, "websocket");
+		assert.equal(result.value, undefined);
+		let closed = false;
+		const disposed = result.dispose().then(() => {
+			closed = true;
+		});
+		assert.ok(kept);
+		assert.equal(await Reflect.apply(Reflect.get(kept, "ping"), kept, ["later"]), "pong:later");
+		assert.equal(closed, false);
+		assert.equal(releases, 0);
+		assert.equal(channel.disposals, 0);
+
+		if (ending === "releases the stub") {
+			Reflect.apply(Reflect.get(kept, Symbol.dispose), kept, []);
+		} else {
+			serverSocket?.close(1006, "fixture disconnect");
+		}
+		await disposed;
+		assert.equal(releases, 1);
+		assert.equal(channel.disposals, 1);
+		await continuations.dispose();
+	});
+}
 
 test("promotes one executed HTTP result and claims it once", async () => {
 	const continuations = new DurableObjectRpcContinuationStore();

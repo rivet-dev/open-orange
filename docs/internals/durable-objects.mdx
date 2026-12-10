@@ -510,7 +510,8 @@ messages, and custom properties propagate through Cap'n Web.
 The returned callable thenable supports property and method access before its
 parent result is awaited. Object results receive a non-enumerable
 `Symbol.dispose`; disposing the result releases its capability group and closes
-the private session after explicit `dup()` references are also disposed. Nested
+the private session after explicit `dup()` references are also disposed and the
+object has released every stub that the call passed it, or has gone away. Nested
 and repeated capability references retain identity. Orange filters Cap'n
 Web-only `map()` and `onRpcBroken()` members from the exposed promise and stub
 surface.

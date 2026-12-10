@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -22,13 +22,25 @@ import {
 	adminToken,
 	cliEntrypoint,
 	collectOutput,
+	createNamespace,
 	exited,
 	spawnServe,
 	startServe,
 	startStandaloneEngine,
+	type EngineNamespace,
 	type RunningServe,
 	type StandaloneEngine,
 } from "../harness/orange-serve.js";
+
+// One Engine serves the file's tests, and each test runs in a Rivet namespace of its own. A test
+// that stops or restarts the Engine, or needs the `default` namespace, starts an Engine of its own.
+let engine: StandaloneEngine;
+before(async () => {
+	engine = await startStandaloneEngine();
+});
+after(async () => {
+	await engine?.stop();
+});
 
 async function greet(serve: RunningServe, port: number, name: string): Promise<unknown> {
 	const response = await fetch(`http://127.0.0.1:${port}/${name}`);
@@ -37,12 +49,12 @@ async function greet(serve: RunningServe, port: number, name: string): Promise<u
 }
 
 test("orange serve keeps Durable Object state in the external Engine across a runner restart on an empty disk", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "examples", "hello-durable-object"));
 	const running: ChildProcess[] = [];
 	try {
 		const firstPort = await freePort();
-		const first = await startServe(project.directory, engine.endpoint, firstPort);
+		const first = await startServe(project.directory, namespace.endpoint, firstPort);
 		running.push(first.child);
 		assert.deepEqual(await greet(first, firstPort, "alice"), { greeting: "Hello, alice!", visits: 1 });
 		assert.deepEqual(await greet(first, firstPort, "alice"), { greeting: "Hello, alice!", visits: 2 });
@@ -54,7 +66,7 @@ test("orange serve keeps Durable Object state in the external Engine across a ru
 		await firstExit;
 		await rm(join(project.directory, ".open-orange"), { force: true, recursive: true });
 		const secondPort = await freePort();
-		const second = await startServe(project.directory, engine.endpoint, secondPort);
+		const second = await startServe(project.directory, namespace.endpoint, secondPort);
 		running.push(second.child);
 		assert.deepEqual(await greet(second, secondPort, "alice"), { greeting: "Hello, alice!", visits: 3 });
 	} finally {
@@ -66,7 +78,38 @@ test("orange serve keeps Durable Object state in the external Engine across a ru
 			}
 		}
 		await project.dispose();
-		await engine.stop();
+	}
+});
+
+// The tests of this file share an Engine, so their isolation rests on namespaces, as two
+// deployments on one Rivet cluster do.
+test("two orange serve deployments in different namespaces of one Engine never see each other's Durable Object state", async () => {
+	const [first, second] = [await createNamespace(engine), await createNamespace(engine)];
+	// Each deployment builds into its own directory, as on two hosts.
+	const projects = [
+		await copyProject(join(repositoryRoot, "examples", "hello-durable-object")),
+		await copyProject(join(repositoryRoot, "examples", "hello-durable-object")),
+	];
+	const running: ChildProcess[] = [];
+	try {
+		const [firstPort, secondPort] = [await freePort(), await freePort()];
+		const firstServe = await startServe(projects[0]!.directory, first.endpoint, firstPort);
+		running.push(firstServe.child);
+		const secondServe = await startServe(projects[1]!.directory, second.endpoint, secondPort);
+		running.push(secondServe.child);
+		assert.deepEqual(await greet(firstServe, firstPort, "alice"), { greeting: "Hello, alice!", visits: 1 });
+		assert.deepEqual(await greet(firstServe, firstPort, "alice"), { greeting: "Hello, alice!", visits: 2 });
+		assert.deepEqual(await greet(secondServe, secondPort, "alice"), { greeting: "Hello, alice!", visits: 1 });
+		assert.deepEqual(await greet(firstServe, firstPort, "alice"), { greeting: "Hello, alice!", visits: 3 });
+	} finally {
+		for (const child of running) {
+			if (child.exitCode === null && child.signalCode === null) {
+				const exit = exited(child);
+				child.kill("SIGTERM");
+				await withDeadline(exit, "orange serve stop", 15_000).catch(() => child.kill("SIGKILL"));
+			}
+		}
+		for (const project of projects) await project.dispose();
 	}
 });
 
@@ -129,12 +172,12 @@ test("Durable Object calls made while the Rivet Engine restarts succeed once the
 
 // A 503 from the object's own fetch() reached the object, so Orange never resends it.
 test("a Durable Object whose fetch() answers 503 runs that fetch() once, and the caller gets the 503", { timeout: 180_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(engineOutageFixture);
 	let child: ChildProcess | undefined;
 	try {
 		const port = await freePort();
-		const serve = await startServe(project.directory, engine.endpoint, port);
+		const serve = await startServe(project.directory, namespace.endpoint, port);
 		child = serve.child;
 		const response = await fetch(`http://127.0.0.1:${port}/unavailable/bob`);
 		assert.equal(response.status, 503, serve.output());
@@ -143,17 +186,16 @@ test("a Durable Object whose fetch() answers 503 runs that fetch() once, and the
 	} finally {
 		await stopChild(child);
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve pings an idle WebSocket, and the pings neither reach its object nor keep it awake", { timeout: 180_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "accepted-websockets"));
 	let child: ChildProcess | undefined;
 	try {
 		const port = await freePort();
-		const serve = await startServe(project.directory, engine.endpoint, port);
+		const serve = await startServe(project.directory, namespace.endpoint, port);
 		child = serve.child;
 		const origin = `http://127.0.0.1:${port}`;
 		const socket = await openWebSocket(`${origin}/socket?room=idle&name=idle`);
@@ -184,17 +226,16 @@ test("orange serve pings an idle WebSocket, and the pings neither reach its obje
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => child?.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve delivers 1006 for a client that is gone, and its object sleeps, while a live client stays connected", { timeout: 240_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "accepted-websockets"));
 	let child: ChildProcess | undefined;
 	try {
 		const port = await freePort();
-		const serve = await startServe(project.directory, engine.endpoint, port);
+		const serve = await startServe(project.directory, namespace.endpoint, port);
 		child = serve.child;
 		const origin = `http://127.0.0.1:${port}`;
 		const boot = async (room: string) => await (await fetch(`${origin}/boot?room=${room}`)).text();
@@ -253,17 +294,16 @@ test("orange serve delivers 1006 for a client that is gone, and its object sleep
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => child?.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve imports a find_additional_modules module at run time", { timeout: 120_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "migrate-modules"));
 	let child: ChildProcess | undefined;
 	try {
 		const port = await freePort();
-		const serve = await startServe(project.directory, engine.endpoint, port);
+		const serve = await startServe(project.directory, namespace.endpoint, port);
 		child = serve.child;
 		// The Worker imports `./skills/greet.mjs` by a computed specifier, so the bundler leaves it
 		// to run time, where it resolves against the Worker's own module.
@@ -278,17 +318,16 @@ test("orange serve imports a find_additional_modules module at run time", { time
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => child?.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve puts the files from find_additional_modules under /bundle", { timeout: 120_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "additional-modules"));
 	let child: ChildProcess | undefined;
 	try {
 		const port = await freePort();
-		const serve = await startServe(project.directory, engine.endpoint, port);
+		const serve = await startServe(project.directory, namespace.endpoint, port);
 		child = serve.child;
 		const response = await fetch(`http://127.0.0.1:${port}/read?path=skills/nested/deep.md`);
 		assert.equal(await response.text(), "# deep\n", serve.output());
@@ -299,13 +338,12 @@ test("orange serve puts the files from find_additional_modules under /bundle", {
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => child?.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 // A deploy stops the old runner with SIGTERM while the Engine stays up.
 test("a deploy closes an accepted WebSocket, and a reconnect through the new runner finds the object's storage", { timeout: 180_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "accepted-websockets"));
 	const running: ChildProcess[] = [];
 	let silent: Socket | undefined;
@@ -317,7 +355,7 @@ test("a deploy closes an accepted WebSocket, and a reconnect through the new run
 	};
 	try {
 		const firstPort = await freePort();
-		const first = await startServe(project.directory, engine.endpoint, firstPort);
+		const first = await startServe(project.directory, namespace.endpoint, firstPort);
 		running.push(first.child);
 		const socket = await openWebSocket(`http://127.0.0.1:${firstPort}/socket?room=deploy&name=ann`);
 		const before = await ask(socket, "before");
@@ -346,7 +384,7 @@ test("a deploy closes an accepted WebSocket, and a reconnect through the new run
 		await withDeadline(firstExit, "the old runner's exit", 30_000);
 
 		const secondPort = await freePort();
-		const second = await startServe(project.directory, engine.endpoint, secondPort);
+		const second = await startServe(project.directory, namespace.endpoint, secondPort);
 		running.push(second.child);
 		const again = await openWebSocket(`http://127.0.0.1:${secondPort}/socket?room=deploy&name=ann`);
 		const reply = await ask(again, "after");
@@ -363,7 +401,6 @@ test("a deploy closes an accepted WebSocket, and a reconnect through the new run
 			}
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
@@ -408,12 +445,12 @@ test("when the Rivet Engine goes away, a Durable Object WebSocket closes with 10
 // log line.
 // https://github.com/rivet-dev/rivet/blob/cf8679c670bc1e0e22252a6daf0523b9a1771ed6/engine/packages/pegboard-gateway/src/routes.rs#L654-L690
 test("a Rivet error that is not a restart reaches the Durable Object WebSocket client unchanged, with its ray ID", { timeout: 180_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "accepted-websockets"));
 	const refusal = { code: 1011, reason: "actor.not_found#p2acxk5577tuk4vbe5ixduhevucl00" };
 	// The runtime reaches the Engine through this proxy, which refuses each Durable Object WebSocket
 	// as the gateway does. Other traffic passes through.
-	const upstream = new URL(engine.endpoint);
+	const upstream = new URL(namespace.endpoint);
 	const proxy = createServer((client) => {
 		client.on("error", () => undefined);
 		let head = Buffer.alloc(0);
@@ -455,7 +492,7 @@ test("a Rivet error that is not a restart reaches the Durable Object WebSocket c
 	let serve: RunningServe | undefined;
 	try {
 		const port = await freePort();
-		serve = await startServe(project.directory, `http://127.0.0.1:${proxyPort}`, port, { RIVET_TOKEN: adminToken });
+		serve = await startServe(project.directory, `http://127.0.0.1:${proxyPort}`, port, { RIVET_NAMESPACE: namespace.name, RIVET_TOKEN: adminToken });
 		const socket = await openWebSocket(`http://127.0.0.1:${port}/socket?room=refused&name=ann`);
 		const closed = new Promise<{ code: number; reason: string }>((resolveClose) => {
 			socket.once("close", (code: unknown, reason: unknown) => resolveClose({ code: Number(code), reason: String(reason) }));
@@ -469,19 +506,19 @@ test("a Rivet error that is not a restart reaches the Durable Object WebSocket c
 		}
 		proxy.close();
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 // Rivet 3 clusters run the image as a runner and set the endpoint and the token in
 // separate variables, so the endpoint URL carries no credentials.
 test("orange serve as a runner serves Durable Objects with RIVET_TOKEN set apart from RIVET_ENDPOINT", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "examples", "hello-durable-object"));
 	let serve: RunningServe | undefined;
 	try {
 		const port = await freePort();
-		serve = await startServe(project.directory, `http://${new URL(engine.endpoint).host}`, port, {
+		serve = await startServe(project.directory, `http://${new URL(namespace.endpoint).host}`, port, {
+			RIVET_NAMESPACE: namespace.name,
 			RIVET_TOKEN: adminToken,
 		});
 		assert.deepEqual(await greet(serve, port, "bob"), { greeting: "Hello, bob!", visits: 1 });
@@ -493,18 +530,18 @@ test("orange serve as a runner serves Durable Objects with RIVET_TOKEN set apart
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve builds a Worker for production, as wrangler deploy does", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "node-env"));
 	let serve: RunningServe | undefined;
 	try {
 		const port = await freePort();
-		serve = await startServe(project.directory, `http://${new URL(engine.endpoint).host}`, port, {
+		serve = await startServe(project.directory, `http://${new URL(namespace.endpoint).host}`, port, {
 			NODE_ENV: "",
+			RIVET_NAMESPACE: namespace.name,
 			RIVET_TOKEN: adminToken,
 		});
 		assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), "production");
@@ -515,17 +552,17 @@ test("orange serve builds a Worker for production, as wrangler deploy does", asy
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve has no local email route, so nobody can forge a deployed Worker's mail over HTTP", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "email-handler"));
 	let serve: RunningServe | undefined;
 	try {
 		const port = await freePort();
-		serve = await startServe(project.directory, `http://${new URL(engine.endpoint).host}`, port, {
+		serve = await startServe(project.directory, `http://${new URL(namespace.endpoint).host}`, port, {
+			RIVET_NAMESPACE: namespace.name,
 			RIVET_TOKEN: adminToken,
 		});
 		const response = await fetch(`http://127.0.0.1:${port}/cdn-cgi/handler/email?from=a%40example.net&to=b%40example.com`, {
@@ -540,17 +577,17 @@ test("orange serve has no local email route, so nobody can forge a deployed Work
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve has no local cron route, so nobody can fire a deployed Worker's crons over HTTP", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "email-handler"));
 	let serve: RunningServe | undefined;
 	try {
 		const port = await freePort();
-		serve = await startServe(project.directory, `http://${new URL(engine.endpoint).host}`, port, {
+		serve = await startServe(project.directory, `http://${new URL(namespace.endpoint).host}`, port, {
+			RIVET_NAMESPACE: namespace.name,
 			RIVET_TOKEN: adminToken,
 		});
 		const response = await fetch(`http://127.0.0.1:${port}/cdn-cgi/local/scheduled?cron=*`);
@@ -562,17 +599,16 @@ test("orange serve has no local cron route, so nobody can fire a deployed Worker
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("a D1 query reports the real failure when the database's actor can't be reached", { timeout: 180_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "d1-actor-failure"));
 	// The runner reaches the Engine through this proxy, which can stop carrying data on the runner's
 	// WebSocket. The Engine then has no runner to start actors on, and answers with a Rivet error.
 	const webSockets = new Set<{ silent: boolean }>();
-	const upstream = new URL(engine.endpoint);
+	const upstream = new URL(namespace.endpoint);
 	const proxy = createServer((client) => {
 		const server = connect(Number(upstream.port), upstream.hostname);
 		const socket = { silent: false };
@@ -594,7 +630,7 @@ test("a D1 query reports the real failure when the database's actor can't be rea
 	let serve: RunningServe | undefined;
 	try {
 		const port = await freePort();
-		serve = await startServe(project.directory, `http://127.0.0.1:${proxyPort}`, port, { RIVET_TOKEN: adminToken });
+		serve = await startServe(project.directory, `http://127.0.0.1:${proxyPort}`, port, { RIVET_NAMESPACE: namespace.name, RIVET_TOKEN: adminToken });
 		assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), "1");
 
 		assert.notEqual(webSockets.size, 0);
@@ -610,26 +646,19 @@ test("a D1 query reports the real failure when the database's actor can't be rea
 		}
 		proxy.close();
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve keeps Durable Objects in RIVET_NAMESPACE when the endpoint names no namespace", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "examples", "hello-durable-object"));
 	let serve: RunningServe | undefined;
 	try {
-		const host = new URL(engine.endpoint).host;
+		const host = new URL(namespace.endpoint).host;
 		const authorization = `Bearer ${adminToken}`;
-		const created = await fetch(`http://${host}/namespaces`, {
-			body: JSON.stringify({ name: "cluster" }),
-			headers: { authorization, "content-type": "application/json" },
-			method: "POST",
-		});
-		assert.equal(created.status, 200, await created.clone().text());
 		const port = await freePort();
 		serve = await startServe(project.directory, `http://${host}`, port, {
-			RIVET_NAMESPACE: "cluster",
+			RIVET_NAMESPACE: namespace.name,
 			RIVET_TOKEN: adminToken,
 		});
 		assert.deepEqual(await greet(serve, port, "carol"), { greeting: "Hello, carol!", visits: 1 });
@@ -641,7 +670,7 @@ test("orange serve keeps Durable Objects in RIVET_NAMESPACE when the endpoint na
 			assert.equal(response.status, 200, await response.clone().text());
 			return Object.keys(((await response.json()) as { names: Record<string, unknown> }).names);
 		};
-		const greeter = (await actorNames("cluster")).filter((name) => !name.startsWith("openorange:"));
+		const greeter = (await actorNames(namespace.name)).filter((name) => !name.startsWith("openorange:"));
 		assert.notEqual(greeter.length, 0, "the Durable Object actor is in RIVET_NAMESPACE");
 		for (const name of greeter) assert.ok(!(await actorNames("default")).includes(name), `${name} leaked into default`);
 	} finally {
@@ -651,18 +680,17 @@ test("orange serve keeps Durable Objects in RIVET_NAMESPACE when the endpoint na
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 // A Rivet cluster scrapes each runner's metrics from 127.0.0.1:$RIVETKIT_METRICS_PORT.
 test("orange serve serves the runner's Prometheus metrics on RIVETKIT_METRICS_PORT", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "examples", "hello-durable-object"));
 	let serve: RunningServe | undefined;
 	try {
 		const [port, metricsPort] = [await freePort(), await freePort()];
-		serve = await startServe(project.directory, engine.endpoint, port, {
+		serve = await startServe(project.directory, namespace.endpoint, port, {
 			RIVETKIT_METRICS_PORT: String(metricsPort),
 		});
 		await greet(serve, port, "dana");
@@ -681,24 +709,22 @@ test("orange serve serves the runner's Prometheus metrics on RIVETKIT_METRICS_PO
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve with an invalid RIVETKIT_METRICS_PORT exits with an error that names it", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "examples", "hello-durable-object"));
 	try {
 		const serve = spawnServe(project.directory, {
 			PORT: String(await freePort()),
-			RIVET_ENDPOINT: engine.endpoint,
+			RIVET_ENDPOINT: namespace.endpoint,
 			RIVETKIT_METRICS_PORT: "not-a-port",
 		});
 		assert.equal(await withDeadline(exited(serve.child), "orange serve", 60_000), 1);
 		assert.match(serve.output(), /RIVETKIT_METRICS_PORT must be a TCP port/);
 	} finally {
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
@@ -714,7 +740,7 @@ test("orange serve without RIVET_ENDPOINT exits with an error that names it", as
 });
 
 test("a Worker under orange serve never sees the Rivet endpoint or tokens", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-serve-env-"));
 	let serve: RunningServe | undefined;
 	try {
@@ -739,7 +765,7 @@ export default {
 `,
 		);
 		const port = await freePort();
-		serve = await startServe(directory, engine.endpoint, port, { RIVET_TOKEN: adminToken });
+		serve = await startServe(directory, namespace.endpoint, port, { RIVET_TOKEN: adminToken });
 		const response = await fetch(`http://127.0.0.1:${port}/`);
 		assert.deepEqual(await response.json(), [
 			["RIVET_ENDPOINT", null, null],
@@ -752,7 +778,6 @@ export default {
 			await withDeadline(exit, "orange serve stop", 15_000).catch(() => serve?.child.kill("SIGKILL"));
 		}
 		await rm(directory, { force: true, recursive: true });
-		await engine.stop();
 	}
 });
 
@@ -760,10 +785,10 @@ interface EngineActor {
 	destroy_ts?: number | null;
 }
 
-async function listActors(engine: StandaloneEngine, name: string): Promise<EngineActor[]> {
-	const url = new URL(engine.endpoint);
+async function listActors(namespace: EngineNamespace, name: string): Promise<EngineActor[]> {
+	const url = new URL(namespace.endpoint);
 	const response = await fetch(
-		`http://${url.host}/actors?namespace=default&name=${encodeURIComponent(name)}`,
+		`http://${url.host}/actors?namespace=${namespace.name}&name=${encodeURIComponent(name)}`,
 		{ headers: { authorization: `Bearer ${adminToken}` } },
 	);
 	assert.equal(response.status, 200, await response.clone().text());
@@ -772,10 +797,10 @@ async function listActors(engine: StandaloneEngine, name: string): Promise<Engin
 
 // The cron sync runs in the background after `serve` listens and has no
 // completion signal, so the test polls the Engine until the deadline.
-async function waitForLiveActorCount(engine: StandaloneEngine, name: string, count: number): Promise<void> {
+async function waitForLiveActorCount(namespace: EngineNamespace, name: string, count: number): Promise<void> {
 	const deadline = Date.now() + 30_000;
 	for (;;) {
-		const actors = (await listActors(engine, name)).filter((actor) => (actor.destroy_ts ?? null) === null);
+		const actors = (await listActors(namespace, name)).filter((actor) => (actor.destroy_ts ?? null) === null);
 		if (actors.length === count) return;
 		if (Date.now() > deadline) assert.fail(`expected ${count} live ${name} actors, found ${actors.length}`);
 		await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
@@ -783,7 +808,7 @@ async function waitForLiveActorCount(engine: StandaloneEngine, name: string, cou
 }
 
 test("orange serve deletes the cron jobs of a removed configuration after a restart on an empty disk", async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-serve-cron-removed-"));
 	const running: ChildProcess[] = [];
 	const writeConfig = (crons: string[]): Promise<void> =>
@@ -803,9 +828,9 @@ test("orange serve deletes the cron jobs of a removed configuration after a rest
 		);
 		const port = await freePort();
 		await writeConfig(["*/5 * * * *"]);
-		const first = await startServe(directory, engine.endpoint, port);
+		const first = await startServe(directory, namespace.endpoint, port);
 		running.push(first.child);
-		await waitForLiveActorCount(engine, "openorange:cron", 1);
+		await waitForLiveActorCount(namespace, "openorange:cron", 1);
 
 		// The next deploy has no crons and starts on another port with an empty disk.
 		const firstExit = exited(first.child);
@@ -813,9 +838,9 @@ test("orange serve deletes the cron jobs of a removed configuration after a rest
 		await firstExit;
 		await rm(join(directory, ".open-orange"), { force: true, recursive: true });
 		await writeConfig([]);
-		const second = await startServe(directory, engine.endpoint, await freePort());
+		const second = await startServe(directory, namespace.endpoint, await freePort());
 		running.push(second.child);
-		await waitForLiveActorCount(engine, "openorange:cron", 0);
+		await waitForLiveActorCount(namespace, "openorange:cron", 0);
 	} finally {
 		for (const child of running) {
 			if (child.exitCode === null && child.signalCode === null) {
@@ -825,7 +850,6 @@ test("orange serve deletes the cron jobs of a removed configuration after a rest
 			}
 		}
 		await rm(directory, { force: true, recursive: true });
-		await engine.stop();
 	}
 });
 
@@ -944,7 +968,7 @@ async function writeDeployedOnlyConfig(projectDirectory: string): Promise<void> 
 // rivet-dev/open-orange#92: a deploy step runs `orange d1 --remote` beside the running nodes, and
 // its runtime used to delete the Worker's cron jobs on the Engine.
 test("orange d1 execute --remote leaves the deployed Worker's cron running", { timeout: 300_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const directory = await mkdtemp(join(tmpdir(), "open-orange-serve-d1-cron-"));
 	const home = await mkdtemp(join(tmpdir(), "open-orange-home-"));
 	let serve: RunningServe | undefined;
@@ -976,13 +1000,13 @@ export default {
 `,
 		);
 		const port = await freePort();
-		serve = await startServe(directory, engine.endpoint, port);
+		serve = await startServe(directory, namespace.endpoint, port);
 		const lastTick = async (): Promise<unknown> => await (await fetch(`http://127.0.0.1:${port}/`)).json();
 		// A tick proves the job exists on the Engine before the command runs.
 		await waitFor("a first cron tick", async () => typeof (await lastTick()) === "number", 90_000);
 		const query = await runCli(
 			["d1", "execute", "DB", "--remote", "--command", "SELECT COUNT(*) FROM ticks"],
-			{ CI: "1", HOME: home, NO_COLOR: "1", RIVET_ENDPOINT: engine.endpoint },
+			{ CI: "1", HOME: home, NO_COLOR: "1", RIVET_ENDPOINT: namespace.endpoint },
 			directory,
 		);
 		assert.equal(query.code, 0, query.output);
@@ -1000,12 +1024,11 @@ export default {
 		await stopServe(serve);
 		await rm(directory, { force: true, recursive: true });
 		await rm(home, { force: true, recursive: true });
-		await engine.stop();
 	}
 });
 
 test("under orange serve, an R2 binding with a preview bucket stores objects in the S3 store set for bucket_name", { skip: minioSkip }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const store = await startMinio();
 	const project = await copyProject(previewBindingsFixture);
 	let serve: RunningServe | undefined;
@@ -1013,7 +1036,7 @@ test("under orange serve, an R2 binding with a preview bucket stores objects in 
 		// Settings exist only for the deployed bucket name.
 		const { bucket, env } = await minioBucketSettings(store, "live-uploads");
 		const port = await freePort();
-		serve = await startServe(project.directory, engine.endpoint, port, env);
+		serve = await startServe(project.directory, namespace.endpoint, port, env);
 		await put(serve, port, "/r2/report", "quarterly numbers");
 
 		const client = s3Client(store);
@@ -1027,31 +1050,29 @@ test("under orange serve, an R2 binding with a preview bucket stores objects in 
 		await stopServe(serve);
 		await project.dispose();
 		await store.stop();
-		await engine.stop();
 	}
 });
 
 // The value must be in the store that a config without the preview name reaches too.
 async function assertWritesReachTheDeployedStore(path: string): Promise<void> {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(previewBindingsFixture);
 	let serve: RunningServe | undefined;
 	try {
 		const firstPort = await freePort();
-		serve = await startServe(project.directory, engine.endpoint, firstPort);
+		serve = await startServe(project.directory, namespace.endpoint, firstPort);
 		await put(serve, firstPort, path, "hello from the deployed store");
 		await stopServe(serve);
 
 		await writeDeployedOnlyConfig(project.directory);
 		const secondPort = await freePort();
-		serve = await startServe(project.directory, engine.endpoint, secondPort);
+		serve = await startServe(project.directory, namespace.endpoint, secondPort);
 		const response = await fetch(`http://127.0.0.1:${secondPort}${path}`);
 		assert.equal(response.status, 200, `${await response.clone().text()}\n${serve.output()}`);
 		assert.equal(await response.text(), "hello from the deployed store");
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 }
 
@@ -1064,7 +1085,7 @@ test("under orange serve, a D1 binding with a preview_database_id writes to the 
 });
 
 test("under orange serve, inbound email needs the shared secret, and a provider's form post with it runs email()", { skip: mailpitSkip, timeout: 240_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const mailpit = await startMailpit();
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "inbound-email"));
 	let serve: RunningServe | undefined;
@@ -1079,13 +1100,13 @@ test("under orange serve, inbound email needs the shared secret, and a provider'
 	try {
 		// Without the secret, a deployed Worker has no mail route: the request reaches its fetch().
 		const firstPort = await freePort();
-		serve = await startServe(project.directory, engine.endpoint, firstPort, { ORANGE_EMAIL_INBOUND_SECRET: "", ORANGE_EMAIL_SMTP_URL: mailpit.smtpUrl });
+		serve = await startServe(project.directory, namespace.endpoint, firstPort, { ORANGE_EMAIL_INBOUND_SECRET: "", ORANGE_EMAIL_SMTP_URL: mailpit.smtpUrl });
 		const noRoute = await fetch(`http://127.0.0.1:${firstPort}/cdn-cgi/handler/email`, { body: form(), method: "POST" });
 		assert.equal(await noRoute.text(), "the Worker's own fetch()");
 		await stopServe(serve);
 
 		const port = await freePort();
-		serve = await startServe(project.directory, engine.endpoint, port, { ORANGE_EMAIL_INBOUND_SECRET: "s3cret-value", ORANGE_EMAIL_SMTP_URL: mailpit.smtpUrl });
+		serve = await startServe(project.directory, namespace.endpoint, port, { ORANGE_EMAIL_INBOUND_SECRET: "s3cret-value", ORANGE_EMAIL_SMTP_URL: mailpit.smtpUrl });
 		const route = `http://127.0.0.1:${port}/cdn-cgi/handler/email`;
 		const unauthenticated = await fetch(route, { body: form(), method: "POST" });
 		assert.equal(unauthenticated.status, 401);
@@ -1098,7 +1119,6 @@ test("under orange serve, inbound email needs the shared secret, and a provider'
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 	try {
 		const received = await mailpit.messages();
@@ -1112,11 +1132,11 @@ test("under orange serve, inbound email needs the shared secret, and a provider'
 const multiWorkerFixture = join(repositoryRoot, "tests", "fixtures", "serve-multi-worker");
 
 test("orange serve with several Workers sends each request to the Worker its route names, and the Workers reach each other", { timeout: 240_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(multiWorkerFixture);
 	const port = await freePort();
 	const metricsPort = await freePort();
-	const serve = await startServe(project.directory, engine.endpoint, port, { RIVETKIT_METRICS_PORT: String(metricsPort) }, [
+	const serve = await startServe(project.directory, namespace.endpoint, port, { RIVETKIT_METRICS_PORT: String(metricsPort) }, [
 		"wrangler.jsonc",
 		"wrangler.peer.jsonc",
 	]);
@@ -1145,15 +1165,14 @@ test("orange serve with several Workers sends each request to the Worker its rou
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("under orange serve, each Worker's cron runs its own handler, and a queue reaches the Worker that consumes it", { timeout: 240_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(multiWorkerFixture);
 	const port = await freePort();
-	const serve = await startServe(project.directory, engine.endpoint, port, {}, ["wrangler.jsonc", "wrangler.peer.jsonc"]);
+	const serve = await startServe(project.directory, namespace.endpoint, port, {}, ["wrangler.jsonc", "wrangler.peer.jsonc"]);
 	try {
 		const origin = `http://127.0.0.1:${port}`;
 		const kv = async (key: string): Promise<unknown> => await (await fetch(`${origin}/kv?key=${key}`)).json();
@@ -1170,16 +1189,15 @@ test("under orange serve, each Worker's cron runs its own handler, and a queue r
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
 test("orange serve routes a forwarded host only when its signature matches the secret, and the Worker never sees the forwarding headers", { timeout: 240_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(multiWorkerFixture);
 	const port = await freePort();
 	const secret = "test-forwarding-secret";
-	const serve = await startServe(project.directory, engine.endpoint, port, { ORANGE_FORWARDED_HOST_SECRET: secret }, [
+	const serve = await startServe(project.directory, namespace.endpoint, port, { ORANGE_FORWARDED_HOST_SECRET: secret }, [
 		"wrangler.jsonc",
 		"wrangler.status.jsonc",
 	]);
@@ -1210,7 +1228,6 @@ test("orange serve routes a forwarded host only when its signature matches the s
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
@@ -1229,10 +1246,10 @@ test("orange serve refuses a route with * inside its path and names the route", 
 });
 
 test("under orange serve, request.url takes the scheme the gateway forwards, and orange dev ignores the header", { timeout: 180_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "serve-request-url"));
 	const port = await freePort();
-	const serve = await startServe(project.directory, engine.endpoint, port);
+	const serve = await startServe(project.directory, namespace.endpoint, port);
 	try {
 		const url = async (origin: string, headers: Record<string, string>): Promise<unknown> => {
 			const response = await fetch(`${origin}/path?q=1`, { headers });
@@ -1253,7 +1270,6 @@ test("under orange serve, request.url takes the scheme the gateway forwards, and
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 });
 
@@ -1288,7 +1304,7 @@ const largeWorkerLimitMiB = 2400;
 const serveParentLimitMiB = 230;
 
 test("a large Worker under orange serve keeps its deployment's memory small", { skip: process.platform !== "linux", timeout: 240_000 }, async () => {
-	const engine = await startStandaloneEngine();
+	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "serve-request-url"));
 	const port = await freePort();
 	// About 40 MB of code, as a large real Worker bundles with its dependencies.
@@ -1298,7 +1314,7 @@ test("a large Worker under orange serve keeps its deployment's memory small", { 
 		join(project.directory, "worker.js"),
 		'import * as big from "./big.js";\nexport default { fetch() { return Response.json({ functions: Object.keys(big).length }); } };\n',
 	);
-	const serve = await startServe(project.directory, engine.endpoint, port);
+	const serve = await startServe(project.directory, namespace.endpoint, port);
 	try {
 		const response = await fetch(`http://127.0.0.1:${port}/`);
 		assert.deepEqual(await response.json(), { functions: 200_000 }, serve.output());
@@ -1310,6 +1326,5 @@ test("a large Worker under orange serve keeps its deployment's memory small", { 
 	} finally {
 		await stopServe(serve);
 		await project.dispose();
-		await engine.stop();
 	}
 });

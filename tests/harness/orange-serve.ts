@@ -160,6 +160,32 @@ async function startEngineOnce(
 	};
 }
 
+export interface EngineNamespace {
+	name: string;
+	/** The endpoint with this namespace and the admin token, for clients on this host. */
+	endpoint: string;
+}
+
+let namespaceCount = 0;
+
+/**
+ * Creates a Rivet namespace on `engine`. Tests that share one Engine each use a namespace of their
+ * own, so no test sees another's objects, runners, or cron jobs, as each OpenOrange deployment runs
+ * in a namespace of its own.
+ */
+export async function createNamespace(engine: StandaloneEngine): Promise<EngineNamespace> {
+	namespaceCount += 1;
+	const name = `test-${namespaceCount}`;
+	const { password: token } = new URL(engine.endpoint);
+	const response = await fetch(`http://127.0.0.1:${engine.guardPort}/namespaces`, {
+		body: JSON.stringify({ name }),
+		headers: { authorization: `Bearer ${decodeURIComponent(token)}`, "content-type": "application/json" },
+		method: "POST",
+	});
+	assert.equal(response.status, 200, `creating namespace ${name}: ${await response.text()}`);
+	return { endpoint: `http://${name}:${token}@127.0.0.1:${engine.guardPort}`, name };
+}
+
 export interface RunningServe {
 	child: ChildProcess;
 	output(): string;

@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copyProject, repositoryRoot, withDeadline } from "../harness/orange-dev.js";
+import { copyProject, repositoryRoot, startupSafetyTimeoutMs, withDeadline } from "../harness/orange-dev.js";
 import { freePort } from "../harness/free-port.js";
 import {
 	adminToken,
@@ -75,7 +75,8 @@ export async function runCli(
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 	const output = collectOutput(child);
-	const code = await withDeadline(exited(child), `orange ${args.join(" ")}`, 60_000);
+	// The CLI ends a hung remote call itself at its own 60 s timeout; this only catches a CLI that hangs.
+	const code = await withDeadline(exited(child), `orange ${args.join(" ")}`, startupSafetyTimeoutMs, output);
 	return { code, output: output() };
 }
 

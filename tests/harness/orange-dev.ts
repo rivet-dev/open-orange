@@ -236,7 +236,7 @@ export async function runOrange(
 		child.once("exit", (code) => resolveExit(code));
 	});
 	try {
-		const code = await withDeadline(exited, `orange ${args.join(" ")}`, options.deadlineMs ?? 60_000, output);
+		const code = await withDeadline(exited, `orange ${args.join(" ")}`, options.deadlineMs ?? startupSafetyTimeoutMs, output);
 		return { code, output: output() };
 	} finally {
 		// A command that misses its deadline would otherwise keep the test process alive.

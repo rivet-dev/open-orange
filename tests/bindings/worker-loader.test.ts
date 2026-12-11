@@ -107,6 +107,11 @@ test("loads dynamic Workers with workerd Worker Loader semantics in agentOS VMs"
 				kinds: { instances: [true, true, true], statusMessage: "Accepted" },
 				post: { body: "echo ping", cookies: [], header: null, status: 200 },
 			});
+			assert.deepEqual(await get("httpClientUrl"), {
+				get: { host: "example.invalid:8181", method: "GET", path: "/items?q=one", writableEnded: true },
+				request: { host: "example.invalid:8181", method: "GET", path: "/items?q=one", writableEnded: false },
+				override: { host: "example.invalid:8182", method: "POST", path: "/other", writableEnded: false },
+			});
 
 			// An Express app in a dynamic Worker serves params, JSON, status codes,
 			// repeated cookies, and parsed JSON bodies.

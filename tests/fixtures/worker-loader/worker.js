@@ -613,6 +613,39 @@ const routes = {
 			post: await describe(await worker.fetch("https://example.com/echo", { body: "ping", method: "POST" })),
 		};
 	},
+	async httpClientUrl(env) {
+		const worker = env.LOADER.get("http-client-url", () => ({
+			compatibilityDate: "2026-09-03",
+			compatibilityFlags: ["nodejs_compat"],
+			globalOutbound: null,
+			mainModule: "main.js",
+			modules: {
+				"main.js": `
+					import http, { request } from "node:http";
+
+					function describe(req) {
+						req.on("error", () => {});
+						const { method, path, writableEnded } = req;
+						const host = req.getHeader("host");
+						req.destroy();
+						return { host, method, path, writableEnded };
+					}
+
+					export default {
+						fetch() {
+							const url = "http://example.invalid:8181/items?q=one#ignored";
+							return Response.json({
+								get: describe(http.get(url)),
+								request: describe(request(url)),
+								override: describe(request(new URL(url), { method: "POST", path: "/other", port: 8182 })),
+							});
+						},
+					};
+				`,
+			},
+		})).getEntrypoint();
+		return (await worker.fetch("https://example.com/")).json();
+	},
 	// A dynamic Worker runs an Express app that the test bundled and posted.
 	async express(env, _ctx, request) {
 		const app = await request.text();

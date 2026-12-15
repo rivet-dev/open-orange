@@ -111,6 +111,7 @@ Hello from a dynamic Worker
 | Wasm exception handling with exnref (`try_table`, `throw_ref`), as Rust `panic=unwind` builds use | Supported | On by default, as in workerd. See [The VM runtime](#the-vm-runtime). |
 | A WebSocket through `fetch()` | Supported | The dynamic Worker answers with a `WebSocketPair` end in a 101 response, and your Worker returns that response. See [WebSockets](#websockets). |
 | A `node:http` server through `cloudflare:node` | Supported | An Express app serves requests. |
+| URL arguments to `node:http` clients | Supported | `http.request()` and `http.get()` accept a URL string or a `URL` object. Request options can override URL fields. |
 | `upgrade` on a `node:http` server | Orange extension | A WebSocket request reaches the server's `upgrade` listener with a socket, so the `ws` package and dev servers such as `next dev` accept it. See [WebSockets](#websockets). |
 | `mounts` | Orange extension | Mounts a project directory read-only, or an empty writable directory, into the VM. See [Mounts](#mounts). |
 | `vmLimits` | Orange extension | Gives the dynamic Worker's VM more V8 heap than the agentOS default, or caps its CPU time, up to a runtime cap. See [VM limits](#vm-limits). |

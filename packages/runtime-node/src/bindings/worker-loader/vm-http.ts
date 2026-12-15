@@ -12,7 +12,7 @@ import { createBrotliDecompress, createGunzip } from "node:zlib";
 
 import { ERR_SERVER_ALREADY_LISTEN } from "../../modules/node-internal/errors.js";
 import { validatePort } from "../../modules/node-internal/validators.js";
-import { ClientRequest, get, request } from "../../modules/node-http/index.js";
+import { ClientRequest, request as requestWithOptions } from "../../modules/node-http/index.js";
 import {
 	multipleForbiddenHeaders,
 	nodeRequestHeaders,
@@ -26,7 +26,43 @@ import {
 import { upgradeToWebSocket } from "./vm-http-upgrade.js";
 
 export * from "node:http";
-export { ClientRequest, get, request };
+export { ClientRequest };
+
+export function request(...args: unknown[]): ClientRequest {
+	const [input, options, callback] = args;
+	if (typeof input !== "string" && !(input instanceof URL)) {
+		return requestWithOptions(...args);
+	}
+
+	// The VM's ClientRequest only reads an options object, and its node:url
+	// does not export urlToHttpOptions.
+	const url = typeof input === "string" ? new URL(input) : input;
+	const urlOptions: http.RequestOptions = {
+		hostname: url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname,
+		path: url.pathname + url.search,
+		protocol: url.protocol,
+	};
+	if (url.port !== "") urlOptions.port = Number(url.port);
+	if (url.username !== "" || url.password !== "") {
+		urlOptions.auth = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+	}
+
+	const outgoing = requestWithOptions({
+		...urlOptions,
+		...(typeof options === "object" && options !== null ? options : {}),
+	});
+	const onResponse = typeof options === "function" ? options : callback;
+	if (typeof onResponse === "function") {
+		outgoing.once("response", onResponse as (response: http.IncomingMessage) => void);
+	}
+	return outgoing;
+}
+
+export function get(...args: unknown[]): ClientRequest {
+	const outgoing = request(...args);
+	outgoing.end();
+	return outgoing;
+}
 
 type HeaderValue = number | string | readonly string[];
 

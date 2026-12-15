@@ -305,7 +305,7 @@ idle timeout, and the object still runs.
 | `fetch` | A `fetch()` whose response has not arrived. |
 | `wait-until` | A `ctx.waitUntil()` promise that has not settled. |
 | `event` | A request, message, or alarm handler that still runs. |
-| `rpc-session` | An open RPC session with a caller. |
+| `rpc-session` | An open RPC session with a caller, or one that the object opened for a call whose callee still holds a stub the call passed it. |
 | `rpc-result` | An RPC result that a caller has not collected. It expires after 30 seconds. |
 | `unclaimed-upgrade` | A WebSocket upgrade whose client has not connected. It expires after 30 seconds. |
 | `keep-awake` | Work that Orange runs for the object, such as a Workflow step. |

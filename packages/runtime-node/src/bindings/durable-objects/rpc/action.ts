@@ -62,7 +62,9 @@ const refusedBeforeDispatch: ReadonlySet<string> = new Set([
 // https://github.com/rivet-dev/rivet/blob/7d2fda3749f785619883c46aed963fb7b48994e6/engine/packages/pegboard-gateway/src/lib.rs#L86-L93
 // https://github.com/rivet-dev/rivet/blob/7d2fda3749f785619883c46aed963fb7b48994e6/engine/packages/pegboard-gateway/src/acquire.rs#L261-L273
 // https://github.com/rivet-dev/rivet/blob/7d2fda3749f785619883c46aed963fb7b48994e6/engine/packages/pegboard/src/actor_machine/executor.rs#L2154-L2172
-const actorNotReadyError = "guard.request_timeout";
+// Since 3.1.4, the gateway names the same timeout `actor.no_nodes` when the actor's pool had no node.
+// https://github.com/rivet-dev/rivet/blob/97643ff31b4cf702e497c9b80cf64e0b8dc9ac17/engine/packages/pegboard-gateway/src/acquire.rs#L297-L314
+const actorNotReadyErrors: ReadonlySet<string | undefined> = new Set(["guard.request_timeout", "actor.no_nodes"]);
 
 // A node that predates the action refuses it with this before it runs anything.
 // https://github.com/rivet-dev/rivet/blob/7d2fda3749f785619883c46aed963fb7b48994e6/rivetkit-typescript/packages/rivetkit-napi/src/napi_actor_events.rs#L456-L464
@@ -216,7 +218,7 @@ export async function sendDurableObjectRpcAction(
 		signal,
 	);
 	let answer = await sendUntilAdmitted();
-	if ("error" in answer && rivetErrorCode(answer.error) === actorNotReadyError && signal?.aborted !== true) {
+	if ("error" in answer && actorNotReadyErrors.has(rivetErrorCode(answer.error)) && signal?.aborted !== true) {
 		answer = await sendUntilAdmitted();
 	}
 	if ("error" in answer) {

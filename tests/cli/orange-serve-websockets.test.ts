@@ -252,11 +252,19 @@ test("when the Rivet Engine goes away, a Durable Object WebSocket closes with 10
 // restart. A client must not reconnect forever on any other error, and the ray ID finds the Engine's
 // log line.
 // https://github.com/rivet-dev/rivet/blob/cf8679c670bc1e0e22252a6daf0523b9a1771ed6/engine/packages/pegboard-gateway/src/routes.rs#L654-L690
-test("a Rivet error that is not a restart reaches the Durable Object WebSocket client unchanged, with its ray ID", { timeout: 180_000 }, async () => {
+test("a Rivet close reaches the Durable Object WebSocket client as 1012 when the Engine goes away, and unchanged with its ray ID otherwise", { timeout: 180_000 }, async () => {
 	const namespace = await createNamespace(engine);
 	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "accepted-websockets"));
 	const refusal = { code: 1011, reason: "actor.not_found#p2acxk5577tuk4vbe5ixduhevucl00" };
-	// The runtime reaches the Engine through this proxy, which refuses each Durable Object WebSocket
+	const restart = { code: 1012, reason: "Service Restart" };
+	const cases = [
+		{ expected: refusal, sent: refusal },
+		// An Engine that stops sends 1001 before 3.1.4, and 1012 since.
+		{ expected: restart, sent: { code: 1001, reason: "ws.going_away" } },
+		{ expected: restart, sent: { code: 1012, reason: "ws.going_away" } },
+	];
+	let sent = refusal;
+	// The runtime reaches the Engine through this proxy, which closes each Durable Object WebSocket
 	// as the gateway does. Other traffic passes through.
 	const upstream = new URL(namespace.endpoint);
 	const proxy = createServer((client) => {
@@ -270,8 +278,7 @@ test("a Rivet error that is not a restart reaches the Durable Object WebSocket c
 			if (/upgrade: websocket/i.test(text) && text.split("\r\n", 1)[0]?.includes("/__open-orange/durable-object/websocket")) {
 				const key = /sec-websocket-key: *(\S+)/i.exec(text)?.[1] ?? "";
 				const accept = createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-				const reason = Buffer.from(refusal.reason);
-				const payload = Buffer.concat([Buffer.from([refusal.code >> 8, refusal.code & 0xff]), reason]);
+				const payload = Buffer.concat([Buffer.from([sent.code >> 8, sent.code & 0xff]), Buffer.from(sent.reason)]);
 				// The gateway selects the first requested protocol that carries no token.
 				const protocol = (/sec-websocket-protocol: *([^\r]*)/i.exec(text)?.[1] ?? "")
 					.split(",")
@@ -301,11 +308,14 @@ test("a Rivet error that is not a restart reaches the Durable Object WebSocket c
 	try {
 		const port = await freePort();
 		serve = await startServe(project.directory, `http://127.0.0.1:${proxyPort}`, port, { RIVET_NAMESPACE: namespace.name, RIVET_TOKEN: adminToken });
-		const socket = await openWebSocket(`http://127.0.0.1:${port}/socket?room=refused&name=ann`);
-		const closed = new Promise<{ code: number; reason: string }>((resolveClose) => {
-			socket.once("close", (code: unknown, reason: unknown) => resolveClose({ code: Number(code), reason: String(reason) }));
-		});
-		assert.deepEqual(await withDeadline(closed, "the client's close", 30_000), refusal, serve.output());
+		for (const { expected, sent: close } of cases) {
+			sent = close;
+			const socket = await openWebSocket(`http://127.0.0.1:${port}/socket?room=refused&name=ann`);
+			const closed = new Promise<{ code: number; reason: string }>((resolveClose) => {
+				socket.once("close", (code: unknown, reason: unknown) => resolveClose({ code: Number(code), reason: String(reason) }));
+			});
+			assert.deepEqual(await withDeadline(closed, "the client's close", 30_000), expected, serve.output());
+		}
 	} finally {
 		if (serve !== undefined) {
 			const exit = exited(serve.child);

@@ -29,9 +29,10 @@ const rivetPeerGoneErrors = new Set([
 	"ups.wrong_worker",
 ]);
 
-// Since RivetKit 3.1.2-rc.12, an Engine that stops closes each actor WebSocket with 1001 and the
-// Rivet error `ws.going_away`, instead of a 1011 with a `ups.*` error.
-const rivetEngineGoingAway = { code: 1001, error: "ws.going_away" } as const;
+// Since RivetKit 3.1.2-rc.12, an Engine that stops closes each actor WebSocket with the Rivet error
+// `ws.going_away`, instead of a 1011 with a `ups.*` error. The code is 1001, and 1012 since 3.1.4.
+// https://github.com/rivet-dev/rivet/blob/97643ff31b4cf702e497c9b80cf64e0b8dc9ac17/engine/packages/pegboard-gateway/src/websocket_drain.rs#L20-L26
+const rivetEngineGoingAway = { codes: new Set<unknown>([1001, 1012]), error: "ws.going_away" } as const;
 
 // A close that the platform made, not the object: the object's runtime drains, the Engine stops, or
 // Rivet lost the actor's side of the socket. The client's object is gone either way, and it can
@@ -42,7 +43,7 @@ function isPlatformClose(event: unknown): boolean {
 	const reason: unknown = Reflect.get(event, "reason");
 	if (typeof reason !== "string") return false;
 	const error = reason.split("#", 1)[0] ?? "";
-	if (code === rivetEngineGoingAway.code) return error === rivetEngineGoingAway.error;
+	if (error === rivetEngineGoingAway.error) return rivetEngineGoingAway.codes.has(code);
 	if (code !== webSocketDrainTransportClose.code) return false;
 	return reason === webSocketDrainTransportClose.reason || rivetPeerGoneErrors.has(error);
 }

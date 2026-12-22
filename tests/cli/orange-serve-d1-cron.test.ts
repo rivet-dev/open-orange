@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 
+import { startRecordingGatewayProxy } from "../harness/recording-gateway-proxy.js";
 import { startRivetCloudDouble } from "../harness/rivet-cloud-double.js";
 import {
 	copyProject,
@@ -142,6 +143,36 @@ test("orange d1 migrations apply --remote migrates the linked cluster's database
 		await rm(home, { force: true, recursive: true });
 		await cloud.close();
 		await engine.stop();
+	}
+});
+
+// The gateway's answers when no node connected in time. The proxy gives them at once, because the
+// Engine waits 45 s first and each version has only one of them: 3.1.4 added actor.no_nodes.
+test("orange d1 execute --remote says that no node connected, for each Engine version's answer", async () => {
+	const namespace = await createNamespace(engine);
+	const proxy = await startRecordingGatewayProxy(namespace.endpoint);
+	const project = await copyProject(join(repositoryRoot, "tests", "fixtures", "examples", "d1-migrations"));
+	const home = await mkdtemp(join(tmpdir(), "open-orange-home-"));
+	try {
+		for (const { status, ...error } of [
+			{ code: "request_timeout", group: "guard", message: "Timed out waiting for the actor to become ready.", status: 504 },
+			{ code: "no_nodes", group: "actor", message: "No node in the actor's pool was available to run it before the request's deadline.", status: 503 },
+		]) {
+			const answered = proxy.answerNextWith({ error, method: "POST", path: /^\/gateway\//, status });
+			const query = await runCli(
+				["d1", "execute", "DB", "--remote", "--command", "select 1 as one"],
+				{ CI: "1", HOME: home, NO_COLOR: "1", RIVET_ENDPOINT: proxy.endpoint },
+				project.directory,
+			);
+			await withDeadline(answered, `the proxy's ${error.group}.${error.code}`, 1_000);
+			assert.equal(query.code, 1, query.output);
+			assert.match(query.output, /No `orange serve` node connected to the Rivet Engine at .* in time, so the remote D1 database could not run/);
+			assert.doesNotMatch(query.output, /Looks like a bug/);
+		}
+	} finally {
+		await project.dispose();
+		await rm(home, { force: true, recursive: true });
+		await proxy.close();
 	}
 });
 

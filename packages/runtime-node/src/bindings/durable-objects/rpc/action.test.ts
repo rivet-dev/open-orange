@@ -497,40 +497,44 @@ test("a call refused before its object took it, as at a draining node, runs once
 	);
 });
 
-// The gateway answers guard.request_timeout when its object did not become ready in time, before the
-// call reaches it, as while the Engine waits out a node that died with the object on it.
-test("a call that timed out waiting for its object on a dead node runs once on the next node", async () => {
-	balance = 0;
-	await withEngine(
-		async (generation, args, sent) =>
-			sent === 1
-				? { code: "request_timeout", group: "guard", status: 504 }
-				: await runtimeActorAction(currentNode, generation, durableObjectRpcAction, args),
-		async (namespace) => {
-			assert.equal((await namespace.getByName("moved-from-dead-node").add(1)).balance, 1);
-			assert.equal(await namespace.getByName("moved-from-dead-node").read(), 1);
-		},
-	);
-});
+// The gateway answers one of these when its object did not become ready in time, before the call
+// reaches it, as while the Engine waits out a node that died with the object on it. Engine 3.1.4
+// answers actor.no_nodes when no other node is there.
+for (const notReady of [
+	{ code: "request_timeout", group: "guard", status: 504 },
+	{ code: "no_nodes", group: "actor", status: 503 },
+]) {
+	const name = `${notReady.group}.${notReady.code}`;
 
-test("a call whose object stays unready fails with the gateway timeout, and its method never ran", async () => {
-	balance = 0;
-	let ready = false;
-	await withEngine(
-		async (generation, args) =>
-			ready
-				? await runtimeActorAction(currentNode, generation, durableObjectRpcAction, args)
-				: { code: "request_timeout", group: "guard", status: 504 },
-		async (namespace) => {
-			await assert.rejects(
-				async () => await namespace.getByName("never-ready").add(1),
-				/RPC request failed: 504 .*\(guard\.request_timeout\)/,
-			);
-			ready = true;
-			assert.equal(await namespace.getByName("never-ready").read(), 0);
-		},
-	);
-});
+	test(`a call that got ${name} waiting for its object on a dead node runs once on the next node`, async () => {
+		balance = 0;
+		await withEngine(
+			async (generation, args, sent) =>
+				sent === 1 ? notReady : await runtimeActorAction(currentNode, generation, durableObjectRpcAction, args),
+			async (namespace) => {
+				assert.equal((await namespace.getByName("moved-from-dead-node").add(1)).balance, 1);
+				assert.equal(await namespace.getByName("moved-from-dead-node").read(), 1);
+			},
+		);
+	});
+
+	test(`a call whose object stays unready fails with ${name}, and its method never ran`, async () => {
+		balance = 0;
+		let ready = false;
+		await withEngine(
+			async (generation, args) =>
+				ready ? await runtimeActorAction(currentNode, generation, durableObjectRpcAction, args) : notReady,
+			async (namespace) => {
+				await assert.rejects(
+					async () => await namespace.getByName("never-ready").add(1),
+					new RegExp(`RPC request failed: ${notReady.status} .*\\(${name}\\)`),
+				);
+				ready = true;
+				assert.equal(await namespace.getByName("never-ready").read(), 0);
+			},
+		);
+	});
+}
 
 // RivetKit's own client would send the call again on this gateway error, after the method ran.
 test("a gateway timeout of a call whose method ran reaches the caller, and the method ran once", async () => {

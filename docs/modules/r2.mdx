@@ -268,8 +268,9 @@ workerd and the local R2 backend of `wrangler dev`.
 - Each call becomes one or more S3 requests. Orange evaluates `onlyIf` and
   ranges itself, with the same rules as the default backend.
 - A conditional put reads the current object first, then writes with
-  `If-Match` or `If-None-Match`, so a concurrent write makes the put return
-  `null`.
+  `If-Match` or `If-None-Match`. When another write or delete wins in between,
+  Orange checks `onlyIf` on the new state and puts again or returns `null`.
+  The put throws after it lost 5 times in a row.
 - A put from a stream first writes the body to a temporary file, because S3
   needs the length before the upload starts.
 - `list()` with `include` reads each listed object's metadata with one more
@@ -320,6 +321,7 @@ backends. The S3 run uses a real MinIO server. The cases cover:
 - Failed `onlyIf` on `get()` and `put()`, as an object and as `Headers`.
 - Ranges that cross a chunk boundary, and an unsatisfiable range.
 - Two concurrent puts on one key while reads run.
+- A write or delete that wins between the condition check and the put.
 - Checksum mismatches, metadata with the case of each key, listing, and
   multipart uploads.
 - Invalid keys and `ssecKey`.

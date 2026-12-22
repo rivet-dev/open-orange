@@ -54,7 +54,10 @@ test("an object that answers before it reads the request body gets the whole bod
 
 			// An object that drops the body unread still answers, and the next call still works.
 			const cancelled = await call("/cancel", sized());
-			assert.equal(await cancelled.text(), "cancelled\n");
+			assert.deepEqual(await cancelled.json(), ["cancelled\n"]);
+			// The caller gets the error of an object that throws without reading the body.
+			const threw = await call("/throw", sized());
+			assert.deepEqual(await threw.json(), ["Error: not today"]);
 			const next = await call("/answer-first", sized());
 			assert.equal(await next.text(), `started\n${describe(body)}\n`);
 		} finally {

@@ -676,8 +676,8 @@ These add to the [reserved tables](#reserved-tables) and the shorter
 - The input gate holds only new events. An event that was already running can
   continue during another event's critical section.
 - A `stub.fetch()` resolves only after the whole request body has reached the
-  object, even when the object answers before it reads the body. On
-  Cloudflare the answer can arrive while the body still uploads.
+  object, even when the object answers before it reads the body, cancels it, or
+  throws. On Cloudflare the answer can arrive while the body still uploads.
 - The output gate does not hold body chunks streamed after the headers,
   outbound `new WebSocket()` setup, or output from callbacks that run outside
   the object's async context.

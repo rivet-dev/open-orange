@@ -174,6 +174,17 @@ test("loads dynamic Workers with workerd Worker Loader semantics in agentOS VMs"
 				fetch: { error: { message: blockedMessage, name: "Error" } },
 			});
 
+			// With `globalOutbound` unset, fetch() reaches the public internet. undici's
+			// default connector advertises http/2 via ALPN, which the Worker's Agent
+			// cannot read, so https responses used to throw HTTPParserError (#145).
+			const networkOutbound = await get("networkOutboundHttps");
+			assert.ok(
+				isRecord(networkOutbound) &&
+					networkOutbound.parsed === true &&
+					typeof networkOutbound.status === "number",
+				`https fetch with unset globalOutbound did not return a parsed response: ${JSON.stringify(networkOutbound)}`,
+			);
+
 			// Values that JSON cannot carry cross to a dynamic Worker RPC method and
 			// back intact, including types, shared references, and cycles.
 			const described = {

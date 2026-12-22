@@ -1,0 +1,12 @@
+{
+  "name": "orange-test-rpc-held-stubs",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-03",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOT", "class_name": "Root" },
+      { "name": "HOLDER", "class_name": "Holder" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Root", "Holder"] }]
+}

@@ -1,6 +1,7 @@
 import { reportError } from "../../../globals/global-scope.js";
 import { isPromise } from "node:util/types";
 
+import { currentDurableObject } from "../../../internal/durable-object-event.js";
 import { finishEventTrace, startEventTrace, tailTracing } from "../../../internal/tail-trace.js";
 import {
 	currentDurableObjectOutputGate,
@@ -197,10 +198,21 @@ function startDurableObjectStubOperation(
 							continuation.token,
 						);
 					}
+					const retired = currentDurableObject()?.retiredSignal;
+					const transport = await handle.webSocket(`${url.pathname}${url.search}`);
+					// The session ends with the calling object. This close skips the output gate, which
+					// drops every frame that it still holds when the object resets.
+					const close = (): void => transport.close(1000, "Durable Object stopped");
+					if (retired?.aborted) {
+						close();
+						throw new Error("Durable Object generation is no longer active");
+					}
+					retired?.addEventListener("abort", close, { once: true });
+					transport.addEventListener("close", () => retired?.removeEventListener("abort", close));
 					// Calls on stubs that the session returns are RPC calls out too, so a
 					// Durable Object caller holds their frames on its output gate.
 					const webSocket = holdOutgoingFrames(
-						await handle.webSocket(`${url.pathname}${url.search}`),
+						transport,
 						currentDurableObjectOutputGate(),
 						reportError,
 					);

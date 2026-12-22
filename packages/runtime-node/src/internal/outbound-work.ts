@@ -2,7 +2,7 @@ import { calledByWorker } from "./worker-caller.js";
 import { currentWorkerTmp } from "./worker-tmp.js";
 
 /** Work that an object started and that is not an event of the object. */
-export type OutboundWork = "fetch" | "outbound-websocket";
+export type OutboundWork = "fetch" | "outbound-websocket" | "rpc-session";
 
 /** Learns when outbound work starts in an owner's scope. The returned function runs when it ends. */
 export type OutboundWorkObserver = (work: OutboundWork) => () => void;

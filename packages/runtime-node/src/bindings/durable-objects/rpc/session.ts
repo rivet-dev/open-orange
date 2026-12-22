@@ -1,6 +1,13 @@
+import {
+	currentExecutionContext,
+	isExecutionContextRunning,
+	onExecutionContextRelease,
+} from "../../../context.js";
+import { currentDurableObject } from "../../../internal/durable-object-event.js";
+import { startOutboundWork } from "../../../internal/outbound-work.js";
 import type { RivetWebSocket } from "../../../internal/rivetkit.js";
 import {
-	openCapnWebWebSocketClientSession,
+	openCapnWebHeldClientSession,
 	type CapnWebStub,
 } from "./capnweb.js";
 import {
@@ -64,12 +71,39 @@ export class DurableObjectRpcSessionTarget extends DurableObjectRpcTarget {
 	}
 }
 
+// The Worker event or Durable Object instance that made the call owns the session. The session closes
+// when its owner ends, or when the result is disposed and neither side holds a stub of the other.
+// workerd's stub refers to its caller's IoContext in the same way: it works after the call returned,
+// and fails once that context ended.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/worker-rpc.c%2B%2B#L2793-L2824
 export class DurableObjectRpcWebSocketClient {
+	readonly #endWork: (() => void) | undefined;
+	readonly #held: () => number;
+	readonly #opened: DurableObjectRpcOpenedSession;
 	readonly #session: CapnWebStub;
+	readonly #stopOwning: () => void;
+	#closed = false;
 	#disposed = false;
+	#eventEnded: boolean;
+	// Cap'n Web's disposer of a result releases every stub in it.
+	#result: Partial<Disposable> | undefined;
 
-	constructor(webSocket: RivetWebSocket) {
-		this.#session = openCapnWebWebSocketClientSession(webSocket);
+	constructor(opened: DurableObjectRpcOpenedSession) {
+		this.#opened = opened;
+		const { held, main } = openCapnWebHeldClientSession(opened.webSocket, () => this.#closeIfUnused());
+		this.#held = held;
+		this.#session = main;
+		// workerd keeps the calling object awake too, for as long as either side holds a stub.
+		this.#endWork = startOutboundWork("rpc-session");
+		// The socket of a calling object closes when the object stops. An event's call that is still in
+		// flight runs on, and its result is disposed on arrival.
+		const context = currentExecutionContext();
+		this.#eventEnded = currentDurableObject() === undefined && !isExecutionContextRunning(context);
+		this.#stopOwning = onExecutionContextRelease(context, () => {
+			this.#eventEnded = true;
+			this.#closeIfUnused();
+		});
+		void main.onRpcBroken(() => this.#close());
 	}
 
 	async exchange(value: unknown): Promise<unknown> {
@@ -78,21 +112,39 @@ export class DurableObjectRpcWebSocketClient {
 
 	async exchangeEnvelope(envelope: RpcValueEnvelope): Promise<unknown> {
 		this.#requireOpen();
-		const result = await this.#session.exchange(envelope);
-		return decodeRpcValue(result);
+		return this.#receive(await this.#session.exchange(envelope));
 	}
 
 	async claim(): Promise<unknown> {
 		this.#requireOpen();
-		return decodeRpcValue(
-			await this.#session.claim(),
-		);
+		return this.#receive(await this.#session.claim());
 	}
 
+	/** Releases the result. The session stays open while either side holds a stub of the other. */
 	dispose(): void {
-		if (this.#disposed) return;
 		this.#disposed = true;
+		this.#closeIfUnused();
+	}
+
+	#receive(result: unknown): unknown {
+		if (typeof result === "object" && result !== null) this.#result = result;
+		return decodeRpcValue(result);
+	}
+
+	#closeIfUnused(): void {
+		if (!this.#disposed || this.#closed) return;
+		this.#result?.[Symbol.dispose]?.();
+		if (this.#eventEnded || this.#held() === 0) this.#close();
+	}
+
+	#close(): void {
+		if (this.#closed) return;
+		this.#closed = true;
+		this.#disposed = true;
+		this.#stopOwning();
+		this.#endWork?.();
 		this.#session[Symbol.dispose]();
+		this.#opened.release();
 	}
 
 	#requireOpen(): void {
@@ -103,7 +155,7 @@ export class DurableObjectRpcWebSocketClient {
 }
 
 export interface DurableObjectRpcOpenedSession {
-	release(): void | Promise<void>;
+	release(): void;
 	readonly webSocket: RivetWebSocket;
 }
 
@@ -132,34 +184,19 @@ async function openSessionResult(
 	continuation: DurableObjectRpcContinuation | undefined,
 	operation: (client: DurableObjectRpcWebSocketClient) => Promise<unknown>,
 	signal: AbortSignal | undefined,
-	onFailure: (() => Promise<void>) | undefined,
+	onFailure: () => Promise<void>,
 ): Promise<DurableObjectRpcCallResult> {
-	try {
-		signal?.throwIfAborted();
-	} catch (error) {
-		if (onFailure !== undefined) await onFailure();
-		throw error;
-	}
-	let opened: DurableObjectRpcOpenedSession;
-	try {
-		opened = await connector.open(continuation);
-	} catch (error) {
-		if (onFailure !== undefined) await onFailure();
-		throw error;
-	}
-	let client: DurableObjectRpcWebSocketClient;
-	try {
-		client = new DurableObjectRpcWebSocketClient(opened.webSocket);
-	} catch (error) {
-		try {
-			await opened.release();
-		} finally {
-			if (onFailure !== undefined) await onFailure();
-		}
-		throw error;
-	}
+	let client: DurableObjectRpcWebSocketClient | undefined;
 	let removeAbortListener = (): void => undefined;
 	try {
+		signal?.throwIfAborted();
+		const opened = await connector.open(continuation);
+		try {
+			client = new DurableObjectRpcWebSocketClient(opened);
+		} catch (error) {
+			opened.release();
+			throw error;
+		}
 		signal?.throwIfAborted();
 		const operationPromise = operation(client);
 		const value = await (signal === undefined
@@ -176,33 +213,18 @@ async function openSessionResult(
 						}
 					}),
 				]));
-		removeAbortListener();
-		let disposed = false;
+		const session = client;
 		return {
-			async dispose(): Promise<void> {
-				if (disposed) return;
-				disposed = true;
-				try {
-					client.dispose();
-				} finally {
-					await opened.release();
-				}
-			},
+			dispose: async () => session.dispose(),
 			transport: "websocket",
 			value,
 		};
 	} catch (error) {
-		removeAbortListener();
-		try {
-			client.dispose();
-		} finally {
-			try {
-				await opened.release();
-			} finally {
-				if (onFailure !== undefined) await onFailure();
-			}
-		}
+		client?.dispose();
+		await onFailure();
 		throw error;
+	} finally {
+		removeAbortListener();
 	}
 }
 
@@ -244,12 +266,19 @@ async function callDurableObjectRpcEnvelope(
 	options: DurableObjectRpcCallOptions,
 ): Promise<DurableObjectRpcCallResult> {
 	if (encoded.externals.length !== 0) {
+		// Once the call is sent, Cap'n Web releases the externals when the callee does.
+		let sent = false;
 		return openSessionResult(
 			options.connector,
 			undefined,
-			(client) => client.exchangeEnvelope(encoded),
+			(client) => {
+				sent = true;
+				return client.exchangeEnvelope(encoded);
+			},
 			options.signal,
-			() => disposeRpcValueExternals(encoded),
+			async () => {
+				if (!sent) await disposeRpcValueExternals(encoded);
+			},
 		);
 	}
 	const result = await beginDurableObjectRpcHttpEnvelope(

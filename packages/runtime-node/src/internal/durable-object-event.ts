@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 /** The Durable Object whose code is running, as far as APIs without `ctx` need it. */
 export interface RunningDurableObject {
+	/** Aborts when this instance stops running: on sleep, destroy, abort, or reset. */
+	readonly retiredSignal: AbortSignal;
 	waitUntil(promise: Promise<unknown>): void;
 }
 

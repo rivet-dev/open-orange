@@ -510,11 +510,21 @@ messages, and custom properties propagate through Cap'n Web.
 
 The returned callable thenable supports property and method access before its
 parent result is awaited. Object results receive a non-enumerable
-`Symbol.dispose`; disposing the result releases its capability group and closes
-the private session after explicit `dup()` references are also disposed. Nested
-and repeated capability references retain identity. Orange filters Cap'n
-Web-only `map()` and `onRpcBroken()` members from the exposed promise and stub
-surface.
+`Symbol.dispose`; disposing the result releases its capability group after
+explicit `dup()` references are also disposed. Nested and repeated capability
+references retain identity. Orange filters Cap'n Web-only `map()` and
+`onRpcBroken()` members from the exposed promise and stub surface.
+
+The Worker event or object instance that made the call owns the private
+session. The session closes when the result is disposed and neither side holds a
+stub of the other or waits for a call. Orange checks this after each frame in
+either direction, with Cap'n Web's export and import counts. Cap'n Web also
+counts the result of a call that nothing awaits, so Orange subtracts those
+calls. The session also closes when its owner ends: a Worker event after its
+`waitUntil()` tasks, or an object on sleep, reset, or destroy. A callee that
+kept a stub then gets a rejection, and can sleep. A calling object that stops
+closes its socket without the output gate, because the gate of a reset object
+drops every frame that waits for a lost write.
 
 Orange does not expose Durable Object lifecycle callbacks (`alarm`, `fetch`,
 `connect`, and WebSocket callbacks), promise-like `then`, or names inherited

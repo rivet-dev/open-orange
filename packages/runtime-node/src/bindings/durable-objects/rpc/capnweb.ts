@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers";
 import { types } from "node:util";
 
 import { errorMessage } from "../../unknown-values.js";
@@ -13,6 +14,7 @@ const {
 	RpcSession,
 	RpcStub,
 	RpcTarget,
+	WebSocketTransport,
 } = capnweb;
 
 let activeHttpBatchSessions = 0;
@@ -233,6 +235,63 @@ export function sendCapnWebAbort(
 
 export function openCapnWebWebSocketClientSession(webSocket: object): CapnWebStub {
 	return newWebSocketRpcSession(webSocket);
+}
+
+// Counts the calls in one direction of a session whose result the calling side did not ask for. Each
+// push, stream, and pipe takes the next ID, a pull asks for a push's result, and a release drops it.
+// https://github.com/cloudflare/capnweb/blob/7702075d4122e6808512ee50acc591310b77da7a/protocol.md
+class UnawaitedCalls {
+	readonly #ids = new Set<number>();
+	#lastId = 0;
+
+	get count(): number {
+		return this.#ids.size;
+	}
+
+	observe(message: string): void {
+		const kind = /^\["(\w+)"/.exec(message)?.[1];
+		if (kind === "push") this.#ids.add(++this.#lastId);
+		else if (kind === "stream" || kind === "pipe") this.#lastId += 1;
+		else if (kind === "pull" || kind === "release") this.#ids.delete(JSON.parse(message)[1]);
+	}
+}
+
+// Like `openCapnWebWebSocketClientSession`, plus `held()`, the count of stubs that either side holds
+// and of calls whose result a side waits for. Cap'n Web also keeps the result of a call that nothing
+// awaits, because it cannot know that the promise was dropped. Such a call holds nothing here.
+// `onFrame` runs after the session handled each frame in either direction.
+export function openCapnWebHeldClientSession(
+	webSocket: object,
+	onFrame: () => void,
+): { held(): number; main: CapnWebStub } {
+	const transport = new WebSocketTransport(webSocket);
+	const received = new UnawaitedCalls();
+	const sent = new UnawaitedCalls();
+	let handling: string | undefined;
+	const { main, stats } = openCapnWebRpcSessionWithStats({
+		abort: (reason) => transport.abort?.(reason),
+		async receive() {
+			// Cap'n Web asks for a message once it handled the one before, and only then do its counts
+			// include that one.
+			if (handling !== undefined) received.observe(handling);
+			handling = await transport.receive();
+			setImmediate(onFrame);
+			return handling;
+		},
+		send(message) {
+			sent.observe(message);
+			setImmediate(onFrame);
+			return transport.send(message);
+		},
+	});
+	return {
+		held() {
+			const { exports, imports } = stats();
+			// Each side's main object is one export and one import.
+			return exports - 1 - received.count + (imports - 1 - sent.count);
+		},
+		main,
+	};
 }
 
 export async function invokeCapnWebHttpBatchMethod(

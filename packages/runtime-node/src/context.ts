@@ -42,6 +42,7 @@ interface ContextState {
 	// Releases the I/O objects, such as RPC stubs, that the context owns.
 	releasers: Set<() => void>;
 	aborted: boolean;
+	ended: boolean;
 	tmp: WorkerTmp;
 }
 
@@ -89,6 +90,12 @@ export function onExecutionContextRelease(
 	}
 	state.releasers.add(release);
 	return () => state.releasers.delete(release);
+}
+
+/** Whether the context's event still runs, so it can own something new. */
+export function isExecutionContextRunning(context: ExecutionContext | undefined): boolean {
+	const state = context === undefined ? undefined : contextStates.get(context);
+	return state !== undefined && !state.aborted && !state.ended;
 }
 
 // The event that keeps a Durable Object RPC result alive: the top-level event behind a chain of
@@ -154,6 +161,7 @@ class RuntimeExecutionContext<Props> implements ExecutionContext<Props> {
 		this.exports = options.exports ?? {};
 		contextStates.set(this, {
 			aborted: false,
+			ended: false,
 			...(options.entrypointCall === undefined ? {} : { entrypointCall: options.entrypointCall }),
 			pending: new Set(),
 			releasers: new Set(),
@@ -262,6 +270,7 @@ export function createExecutionContext<Props>(
 			if (state === undefined) return;
 			// workerd ends the event's RPC sessions with its IoContext, so a stub the
 			// Worker kept does not hold its Durable Object awake past the event.
+			state.ended = true;
 			releaseOwnedObjects(state);
 			state.tmp.end();
 		},

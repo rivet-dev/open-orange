@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { runInDurableObject } from "../../../internal/durable-object-event.js";
 import type { RivetActorHandle } from "../../../internal/rivetkit.js";
 import {
 	DurableObject,
@@ -325,6 +326,27 @@ test("supports RPC properties, callbacks, pipelining, and explicit capability li
 	assert.ok(instance instanceof Counter);
 	assert.equal(instance.greeter.disposals, 2);
 	await disposeDurableObjectGeneration(generation);
+});
+
+test("releases a passed target when the calling object stops before the session opens", async () => {
+	const [clientSocket] = createLinkedTestWebSocketPair();
+	const retired = new AbortController();
+	const stub = createDurableObjectNamespace<Counter>({
+		className: "Counter",
+		deploymentIdentity: "fixture:development",
+		resolveActor: () =>
+			fakeRivetActorHandle({
+				async webSocket() {
+					retired.abort(new Error("fixture reset"));
+					return clientSocket;
+				},
+			}),
+	}).getByName("alice");
+	const target = new GreeterTarget();
+	const callingObject = { retiredSignal: retired.signal, waitUntil: () => undefined };
+	await assert.rejects(runInDurableObject(callingObject, async () => await Reflect.apply(stub.useCallback, stub, [target])));
+	assert.equal(target.disposals, 1);
+	assert.equal(clientSocket.readyState, 3);
 });
 
 test("rejects reserved, inherited Object, missing, and own-property RPC paths", async () => {

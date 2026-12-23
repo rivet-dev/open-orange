@@ -249,7 +249,9 @@ These keep the instance running past the idle timeout, as in `wrangler dev`:
 - A standard WebSocket.
 - A WebSocket that the object opened, while it is open.
 - A `fetch()` until its response headers arrive, also when nothing awaits it.
-- An open RPC session, or an RPC result that a caller still holds.
+- An open RPC session, or an RPC result that a caller still holds. A session
+  holds both the object that called and the one it called, until neither holds
+  a stub from the other. Dispose a stub that you no longer need.
 - A `waitUntil()` or `ctx.keepAwake()` task.
 - A pending `setTimeout()` or `setInterval()` callback, until it runs or you
   clear it. `unref()` does not change that. The timers of `node:timers` and
@@ -305,7 +307,7 @@ idle timeout, and the object still runs.
 | `fetch` | A `fetch()` whose response has not arrived. |
 | `wait-until` | A `ctx.waitUntil()` promise that has not settled. |
 | `event` | A request, message, or alarm handler that still runs. |
-| `rpc-session` | An open RPC session with a caller. |
+| `rpc-session` | An open RPC session, with a caller or with an object that this one called. |
 | `rpc-result` | An RPC result that a caller has not collected. It expires after 30 seconds. |
 | `unclaimed-upgrade` | A WebSocket upgrade whose client has not connected. It expires after 30 seconds. |
 | `keep-awake` | Work that Orange runs for the object, such as a Workflow step. |
@@ -412,6 +414,10 @@ own tables with these prefixes.
 - The object sees the request that the Worker sent, including `OPTIONS`
   requests and `request.cf`.
 - A pipelined call waits for its parent result, which adds round trips.
+- A method that keeps a stub or function it received, with `dup()`, can call it
+  after the method returned. The stub works until the object that passed it
+  resets or stops, or until the Worker event that passed it ends. Later calls
+  reject.
 - A Durable Object stub cannot be sent over RPC. Send the ID string.
 
 #### WebSockets
@@ -701,6 +707,12 @@ These add to the [reserved tables](#reserved-tables) and the shorter
 - `delete()` destroys the old facet actor in the background. If that fails,
   the actor stays. Facets nested in a deleted facet are not destroyed.
 - A facet stub cannot be sent over RPC.
+- A stub that reaches an object through a `WorkerEntrypoint` works until the
+  entrypoint's call ends, also when the entrypoint only passed it on.
+- A call that a method makes on a stub it received, and that nothing awaits
+  before the method returns, still runs. Its promise rejects when awaited later,
+  unless the method kept a stub with `dup()`.
+- A `WritableStream` argument takes no new writes after the method returns.
 
 #### Not supported
 

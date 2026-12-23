@@ -227,8 +227,10 @@ async function hasConnectedNode(endpoint: string): Promise<boolean | undefined> 
 	return body.nodes.some((node) => isRecord(node) && node.connected === true);
 }
 
-// The message that bindings/d1/database.ts gives when the Engine's gateway timed out.
-const gatewayTimeout = /could not answer \(status 504\): guard\.request_timeout/;
+// The message that bindings/d1/database.ts gives when the Engine's gateway timed out. Since 3.1.4, the
+// Engine answers `actor.no_nodes` when the pool had no node.
+// https://github.com/rivet-dev/rivet/blob/97643ff31b4cf702e497c9b80cf64e0b8dc9ac17/engine/packages/pegboard-gateway/src/lib.rs#L103-L120
+const gatewayTimeout = /could not answer \(status (?:504\): guard\.request_timeout|503\): actor\.no_nodes)/;
 
 // A remote database is the one that `orange serve` reads from the Engine. The
 // runtime then only calls the Engine, and the deployed runner hosts the

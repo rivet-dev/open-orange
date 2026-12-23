@@ -445,11 +445,12 @@ and `actor.destroying`, which come before the actor takes a call, and not on
 the method ran. An aborted call rejects with its signal's reason.
 
 The gateway answers `guard.request_timeout` after it waited 45 s for the actor
-to become ready, before it sent the call. When a node dies, the Engine keeps
-the node's actors for as long (its node lost threshold, 40 s, plus 5 s) before
-it starts them on another node, so the caller goes through admission once more,
-and the call runs there. That round resends only refusals made before dispatch,
-as the first one does, so the method still runs once.
+to become ready, before it sent the call. Engine 3.1.4 and later answers
+`actor.no_nodes` instead when the actor's pool had no node. When a node dies,
+the Engine keeps the node's actors for as long (its node lost threshold, 40 s,
+plus 5 s) before it starts them on another node, so the caller goes through
+admission once more, and the call runs there. That round resends only refusals
+made before dispatch, as the first one does, so the method still runs once.
 
 Engine 3.1.2 answers `guard.request_outcome_unknown` for a call its actor
 received before it stopped or its node's connection ended. That call fails with

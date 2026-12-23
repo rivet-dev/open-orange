@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 
 import type {
 	HeadObjectCommandOutput,
+	PutObjectCommandOutput,
 	S3Client,
 	S3ClientConfig,
 } from "@aws-sdk/client-s3";
@@ -111,6 +112,13 @@ function s3ErrorShape(error: unknown): S3ErrorShape {
 function isPreconditionFailed(error: unknown): boolean {
 	const shape = s3ErrorShape(error);
 	return shape.name === "PreconditionFailed" || shape.$metadata?.httpStatusCode === 412;
+}
+
+// Another write or delete changed the object between the read and the pinned put.
+// https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html#conditional-error-response
+function lostWriteRace(error: unknown): boolean {
+	const { name } = s3ErrorShape(error);
+	return isPreconditionFailed(error) || name === "ConditionalRequestConflict" || name === "NoSuchKey";
 }
 
 function isNotFound(error: unknown): boolean {
@@ -439,34 +447,37 @@ export class R2S3Backend implements R2Backend {
 		const sized = await sizedBody(body, r2ExpectedHashFields(request.expected));
 		try {
 			const checksums = verifyChecksums(request.expected, sized.checksums);
-			// S3 has no upload-time conditions, so Orange evaluates R2's rules
-			// on the current object and pins the write to it.
-			let pin: { IfMatch: string } | { IfNoneMatch: string } | Record<string, never> = {};
-			if (request.onlyIf !== undefined) {
-				const current = await this.head(key);
-				if (!conditionPasses(request.onlyIf, current ?? undefined)) return null;
-				pin = current === null ? { IfNoneMatch: "*" } : { IfMatch: `"${current.etag}"` };
-			}
 			const { client, s3 } = await this.#connect();
-			let output;
-			try {
-				output = await client.send(
-					new s3.PutObjectCommand({
-						Body: sized.open(),
-						Bucket: this.#settings.bucket,
-						ContentLength: sized.size,
-						Key: key,
-						...writeHeaders(request),
-						...pin,
-						...definedFields({
-							ChecksumSHA1: hexToBase64(checksums.sha1),
-							ChecksumSHA256: hexToBase64(checksums.sha256),
+			let output: PutObjectCommandOutput | undefined;
+			for (let attempt = 1; output === undefined; attempt += 1) {
+				// S3 has no upload-time conditions, so Orange evaluates R2's rules
+				// on the current object and pins the write to it.
+				let pin: { IfMatch: string } | { IfNoneMatch: string } | Record<string, never> = {};
+				if (request.onlyIf !== undefined) {
+					const current = await this.head(key);
+					if (!conditionPasses(request.onlyIf, current ?? undefined)) return null;
+					pin = current === null ? { IfNoneMatch: "*" } : { IfMatch: `"${current.etag}"` };
+				}
+				try {
+					output = await client.send(
+						new s3.PutObjectCommand({
+							Body: sized.open(),
+							Bucket: this.#settings.bucket,
+							ContentLength: sized.size,
+							Key: key,
+							...writeHeaders(request),
+							...pin,
+							...definedFields({
+								ChecksumSHA1: hexToBase64(checksums.sha1),
+								ChecksumSHA256: hexToBase64(checksums.sha256),
+							}),
 						}),
-					}),
-				);
-			} catch (error: unknown) {
-				if (isPreconditionFailed(error)) return null;
-				throw this.#error(error);
+					);
+				} catch (error: unknown) {
+					// S3 stored nothing. The condition decides again on the object that won.
+					if (request.onlyIf !== undefined && lostWriteRace(error) && attempt < 5) continue;
+					throw this.#error(error);
+				}
 			}
 			const etag = unquote(output.ETag);
 			return {

@@ -27,6 +27,7 @@ async function describeBody(body) {
 export class Counter extends DurableObject {
 	fetch(request) {
 		const { pathname } = new URL(request.url);
+		if (pathname === "/throw") throw new Error("not today");
 		// Answers with the request body as the response body.
 		if (pathname === "/echo") return new Response(request.body);
 		// Answers without reading the body, and drops it.
@@ -46,8 +47,28 @@ export class Counter extends DurableObject {
 	}
 }
 
+// Sends 8 MiB to the object 20 times and returns each different answer or error once.
+async function answersToUploads(object, request) {
+	const body = await request.arrayBuffer();
+	const answers = new Set();
+	for (let sent = 0; sent < 20; sent += 1) {
+		try {
+			const response = await object.fetch(request.url, { body, method: "POST" });
+			answers.add(await response.text());
+		} catch (error) {
+			answers.add(String(error));
+		}
+	}
+	return [...answers];
+}
+
 export default {
-	fetch(request, env) {
-		return env.COUNTER.getByName("a").fetch(request);
+	async fetch(request, env) {
+		const { pathname } = new URL(request.url);
+		const object = env.COUNTER.getByName("a");
+		if (pathname === "/cancel" || pathname === "/throw") {
+			return Response.json(await answersToUploads(object, request));
+		}
+		return object.fetch(request);
 	},
 };

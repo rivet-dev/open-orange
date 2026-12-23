@@ -195,8 +195,12 @@ function bufferRequestBody(source: ReadableStream<Uint8Array>): {
 	const buffer = new TransformStream<Uint8Array, Uint8Array>(undefined, undefined, {
 		highWaterMark: Number.POSITIVE_INFINITY,
 	});
-	// A failed upload errors `body`, and a cancelled `body` cancels the upload; either way the answer can go.
-	const arrived = source.pipeTo(buffer.writable).catch(() => undefined);
+	// A failed upload errors `body`. A cancelled `body` drops the rest of the upload instead of cancelling
+	// it: that would close the connection the caller still sends on, and its fetch() would lose the answer.
+	const arrived = source
+		.pipeTo(buffer.writable, { preventCancel: true })
+		.catch(() => source.pipeTo(new WritableStream()))
+		.catch(() => undefined);
 	return { arrived, body: buffer.readable };
 }
 
@@ -222,9 +226,7 @@ export async function handleDurableObjectFetch(
 	};
 	if (head.cf !== undefined) Reflect.set(init, "cf", head.cf);
 	try {
-		const response = await runDurableObjectFetch(generation, order, url, request, init);
-		await upload?.arrived;
-		return response;
+		return await runDurableObjectFetch(generation, order, url, request, init);
 	} catch (error) {
 		// A reset breaks the caller's stub, as in workerd. Errors that the
 		// object's own code throws leave the stub usable.
@@ -233,6 +235,8 @@ export async function handleDurableObjectFetch(
 			headers: { "content-type": "application/json", [thrownErrorHeader]: "1" },
 			status: 500,
 		});
+	} finally {
+		await upload?.arrived;
 	}
 }
 

@@ -17,7 +17,12 @@ const connectTimeoutMs = 10_000;
 const plainTextHighWaterMark = 64 * 1024;
 const keepAliveInitialDelayMs = 60_000;
 
-const tlsConnector = buildConnector({ timeout: 0 });
+// http/1.1 only. undici's buildConnector defaults allowH2 to true and advertises ALPN
+// ["http/1.1", "h2"], but the Agent it is handed to was built without allowH2, so a server
+// that picks h2 gives the Agent a socket whose frames its http/1.1 reader cannot parse. The
+// Worker's fetch() then throws HTTPParserError on every https:// response. workerd's Worker
+// outbound is http/1.1 too, so matching it here keeps the two runtimes in step.
+const tlsConnector = buildConnector({ timeout: 0, allowH2: false });
 
 function connectWorkerFetch(options: buildConnector.Options, callback: buildConnector.Callback): void {
 	const { hostname, protocol } = options;

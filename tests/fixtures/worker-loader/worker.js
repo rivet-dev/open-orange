@@ -792,6 +792,30 @@ const routes = {
 			network: await env.LOADER.load(loopbackCode(undefined)).getEntrypoint().probe(ports),
 		};
 	},
+	async networkOutboundHttps(env) {
+		const worker = env.LOADER.load({
+			compatibilityDate: "2026-09-03",
+			mainModule: "main.js",
+			modules: {
+				"main.js": `
+					export default {
+						async fetch() {
+							try {
+								const response = await fetch("https://example.com/");
+								await response.text();
+								return Response.json({ status: response.status, parsed: true });
+							} catch (error) {
+								const cause = error && error.cause;
+								return Response.json({ error: String(cause && cause.code || cause && cause.name || cause || error && error.message || error) });
+							}
+						},
+					};
+				`,
+			},
+		}).getEntrypoint();
+		const response = await worker.fetch("https://inner.invalid/");
+		return await response.json();
+	},
 	async outbound(env) {
 		const code = (globalOutbound) => ({
 			compatibilityDate: "2026-09-03",

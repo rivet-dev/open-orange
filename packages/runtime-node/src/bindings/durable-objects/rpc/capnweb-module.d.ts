@@ -24,5 +24,6 @@ declare const capnweb: {
 	serialize(value: unknown): string;
 	deserialize(value: string): unknown;
 	RpcTarget: abstract new () => object;
+	WebSocketTransport: new (webSocket: object) => CapnWebRpcTransport & { abort(reason: unknown): void };
 };
 export default capnweb;

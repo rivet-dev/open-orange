@@ -13,6 +13,7 @@ const {
 	RpcSession,
 	RpcStub,
 	RpcTarget,
+	WebSocketTransport,
 } = capnweb;
 
 let activeHttpBatchSessions = 0;
@@ -233,6 +234,26 @@ export function sendCapnWebAbort(
 
 export function openCapnWebWebSocketClientSession(webSocket: object): CapnWebStub {
 	return newWebSocketRpcSession(webSocket);
+}
+
+// Like `openCapnWebWebSocketClientSession`, plus the session's live import and export counts.
+// `onMessage` runs after the session has handled each message from the peer, such as the release
+// of a stub that this side passed it.
+export function openCapnWebWebSocketClientSessionWithStats(
+	webSocket: object,
+	onMessage: () => void,
+): { main: CapnWebStub; stats(): { exports: number; imports: number } } {
+	const transport = new WebSocketTransport(webSocket);
+	return openCapnWebRpcSessionWithStats({
+		abort: (reason) => transport.abort(reason),
+		async receive() {
+			const message = await transport.receive();
+			// The session handles the message synchronously once receive() resolves.
+			setImmediate(onMessage);
+			return message;
+		},
+		send: (message) => transport.send(message),
+	});
 }
 
 export async function invokeCapnWebHttpBatchMethod(

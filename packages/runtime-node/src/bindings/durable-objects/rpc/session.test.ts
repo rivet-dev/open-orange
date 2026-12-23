@@ -234,6 +234,83 @@ test("closes a session whose stubs are released in the same read as the result",
 	await continuations.dispose();
 });
 
+test("closes a session whose result holds no stub, though the caller never disposes it", async () => {
+	const continuations = new DurableObjectRpcContinuationStore();
+	const returned = new DisposableTarget();
+	let releases = 0;
+	const connector = createConnector(
+		(value) => (Reflect.get(requireObject(value), "stub") === true ? { returned } : { ok: true }),
+		continuations,
+		() => undefined,
+		() => {
+			releases += 1;
+		},
+	);
+	const event = createExecutionContext({ props: {} });
+	await runInExecutionContext(event.context, async () => {
+		const call = (stub: boolean) =>
+			callDurableObjectRpc({ callback: () => 1, stub }, { connector, endpoint: "http://unused.invalid/rpc" });
+		const plain = await call(false);
+		// Lets every frame of the call arrive.
+		for (let turn = 0; turn < 20; turn += 1) await new Promise<void>((resolve) => setImmediate(resolve));
+		assert.equal(releases, 1);
+		assert.equal(Reflect.get(requireObject(plain.value), "ok"), true);
+
+		// A stub in the result keeps its session open until the caller disposes it.
+		const live = await call(true);
+		for (let turn = 0; turn < 20; turn += 1) await new Promise<void>((resolve) => setImmediate(resolve));
+		assert.equal(releases, 1);
+		const stub = requireObject(Reflect.get(requireObject(live.value), "returned"));
+		assert.equal(await Reflect.apply(Reflect.get(stub, "ping"), stub, ["live"]), "pong:live");
+		await live.dispose();
+		assert.equal(releases, 2);
+	});
+	await continuations.dispose();
+});
+
+test("keeps a session open when the caller disposes the result while the callee's calls arrive", async () => {
+	const calls = 40;
+	// The dispose runs in a different microtask each time, so it meets a call that is being handled.
+	for (let delay = 0; delay < 60; delay += 1) {
+		const continuations = new DurableObjectRpcContinuationStore();
+		const received: number[] = [];
+		const [clientSocket, serverSocket] = createLinkedTestWebSocketPair();
+		const frames: unknown[] = [];
+		serverSocket.send = (data) => {
+			frames.push(data);
+		};
+		let kept: object | undefined;
+		await attachDurableObjectRpcSessionWebSocket(
+			serverSocket,
+			new DurableObjectRpcSessionTarget((value) => {
+				const stub = requireObject(Reflect.get(requireObject(value), "callback"));
+				kept = requireObject(Reflect.apply(Reflect.get(stub, "dup"), stub, []));
+				return { ok: true };
+			}, continuations),
+		);
+		const event = createExecutionContext({ props: {} });
+		await runInExecutionContext(event.context, async () => {
+			const call = callDurableObjectRpc({ callback: (index: number) => void received.push(index) }, {
+				connector: { open: () => ({ release: () => undefined, webSocket: clientSocket }) },
+				endpoint: "http://unused.invalid/rpc",
+			}).then(async (result) => {
+				for (let turn = 0; turn < delay; turn += 1) await undefined;
+				await result.dispose();
+			});
+			while (!frames.some((frame) => String(frame).startsWith('["resolve"'))) await serverSocket.flush();
+			const callback = requireObject(kept);
+			assert.ok(typeof callback === "function");
+			for (let index = 0; index < calls; index += 1) void callback(index);
+			for (const data of frames.splice(0)) clientSocket.emit("message", { data });
+			await call;
+		});
+		await clientSocket.flush();
+		assert.equal(received.length, calls, `dispose after ${delay} microtasks`);
+		event.end();
+		await continuations.dispose();
+	}
+});
+
 // Cap'n Web drops a stream write once it settles, and the callee sends nothing after it.
 test("closes a session when the last write to a passed stream settles after the call", async () => {
 	const continuations = new DurableObjectRpcContinuationStore();

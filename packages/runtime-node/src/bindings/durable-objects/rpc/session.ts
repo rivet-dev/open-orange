@@ -72,10 +72,11 @@ export class DurableObjectRpcSessionTarget extends DurableObjectRpcTarget {
 }
 
 // The Worker event or Durable Object instance that made the call owns the session. The session closes
-// when its owner ends, or when the result is disposed and neither side holds a stub of the other.
-// workerd's stub refers to its caller's IoContext in the same way: it works after the call returned,
-// and fails once that context ended.
-// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/worker-rpc.c%2B%2B#L2793-L2824
+// when its owner ends, or when the result arrived and neither side holds a stub of the other. As on
+// workerd, a stub works after the call returned and fails once its caller's IoContext ended, and a
+// result without stubs holds nothing, also when the caller never disposes it.
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/worker-rpc.c%2B%2B#L2164-L2169
+// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/api/worker-rpc.c%2B%2B#L328-L336
 export class DurableObjectRpcWebSocketClient {
 	readonly #endWork: (() => void) | undefined;
 	readonly #held: () => number;
@@ -85,6 +86,7 @@ export class DurableObjectRpcWebSocketClient {
 	#closed = false;
 	#disposed = false;
 	#eventEnded: boolean;
+	#received = false;
 	// Cap'n Web's disposer of a result releases every stub in it.
 	#result: Partial<Disposable> | undefined;
 
@@ -94,6 +96,7 @@ export class DurableObjectRpcWebSocketClient {
 		this.#held = held;
 		this.#session = main;
 		// workerd keeps the calling object awake too, for as long as either side holds a stub.
+		// https://github.com/cloudflare/workerd/blob/9eeb52b0c7f86c7020508db45072ad6e8dd7320d/src/workerd/io/io-context.h#L933-L934
 		this.#endWork = startOutboundWork("rpc-session");
 		// The socket of a calling object closes when the object stops. An event's call that is still in
 		// flight runs on, and its result is disposed on arrival.
@@ -120,21 +123,23 @@ export class DurableObjectRpcWebSocketClient {
 		return this.#receive(await this.#session.claim());
 	}
 
-	/** Releases the result. The session stays open while either side holds a stub of the other. */
+	/** Releases the stubs in the result. The session stays open while either side holds another stub. */
 	dispose(): void {
 		this.#disposed = true;
 		this.#closeIfUnused();
 	}
 
 	#receive(result: unknown): unknown {
+		this.#received = true;
 		if (typeof result === "object" && result !== null) this.#result = result;
 		return decodeRpcValue(result);
 	}
 
 	#closeIfUnused(): void {
-		if (!this.#disposed || this.#closed) return;
-		this.#result?.[Symbol.dispose]?.();
-		if (this.#eventEnded || this.#held() === 0) this.#close();
+		if (this.#closed) return;
+		if (this.#disposed) this.#result?.[Symbol.dispose]?.();
+		else if (!this.#received) return;
+		if ((this.#disposed && this.#eventEnded) || this.#held() === 0) this.#close();
 	}
 
 	#close(): void {

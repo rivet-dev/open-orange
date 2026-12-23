@@ -60,6 +60,14 @@ export class Holder extends DurableObject {
 
 	noop() {}
 
+	plain() {
+		return { ok: true };
+	}
+
+	respond() {
+		return new Response(new Uint8Array(1024 * 1024));
+	}
+
 	async pingHeld(value) {
 		return this.ping === undefined ? "nothing held" : await outcome(this.ping(value));
 	}
@@ -101,6 +109,16 @@ export class Root extends DurableObject {
 		const holder = this.env.HOLDER.getByName(name);
 		await holder.dropPing(new Channel(this));
 		await holder.dropWrite(new WritableStream());
+	}
+
+	// Keeps every result and disposes none. None of them holds a stub.
+	async keepResults(name) {
+		const holder = this.env.HOLDER.getByName(name);
+		const response = await holder.respond();
+		this.results = [await holder.plain(() => 1), await holder.plain(new Headers()), response];
+		// The body arrives in full, also after its session had time to close.
+		await new Promise((resolve) => setImmediate(resolve));
+		return (await response.arrayBuffer()).byteLength;
 	}
 
 	// The call returns, and its session closes, while a write is not durable yet.
@@ -147,6 +165,8 @@ export default {
 			case "/object-drops":
 				await root.giveAndDrop(name);
 				return new Response("dropped");
+			case "/object-keeps-results":
+				return new Response(String(await root.keepResults(name)));
 			case "/root-stops-writing":
 				return new Response(await outcome(root.stopWhileWriting(name)));
 			case "/root-stops":

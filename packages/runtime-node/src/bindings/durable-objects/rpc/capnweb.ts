@@ -267,13 +267,16 @@ export function openCapnWebHeldClientSession(
 	const transport = new WebSocketTransport(webSocket);
 	const received = new UnawaitedCalls();
 	const sent = new UnawaitedCalls();
+	let handling: string | undefined;
 	const { main, stats } = openCapnWebRpcSessionWithStats({
 		abort: (reason) => transport.abort?.(reason),
 		async receive() {
-			const message = await transport.receive();
-			received.observe(message);
+			// Cap'n Web asks for a message once it handled the one before, and only then do its counts
+			// include that one.
+			if (handling !== undefined) received.observe(handling);
+			handling = await transport.receive();
 			setImmediate(onFrame);
-			return message;
+			return handling;
 		},
 		send(message) {
 			sent.observe(message);

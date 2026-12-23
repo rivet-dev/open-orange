@@ -54,14 +54,16 @@ test("a stub that an object kept from a Worker's call ends with the Worker's eve
 			assert.equal(await text(dev, `/ping?name=${name}`), "rejected");
 		}));
 
-		// Neither object holds a stub here: the callee did not await its calls, or the caller reset.
+		// Neither object holds a stub here: the callee did not await its calls, the caller kept only
+		// results without stubs, or the caller reset.
 		assert.equal(await text(dev, "/object-drops?name=drops"), "dropped");
+		assert.equal(await text(dev, "/object-keeps-results?name=results"), String(1024 * 1024));
 		assert.equal(await text(dev, "/root-stops-writing?name=stops"), "rejected");
 
 		// A session that stays open keeps its objects awake.
 		await waitFor(
 			"every object without a held stub to sleep",
-			() => sleptActors(dev.output()).size === holders.length + 4,
+			() => sleptActors(dev.output()).size === holders.length + 6,
 			60_000,
 		);
 		assert.equal(await text(dev, "/ping?name=object"), "pong:later");
